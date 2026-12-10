@@ -1,0 +1,46 @@
+verify_all 2026-12-10T12:25:18Z  repo=?
+
+===== 1 补丁宏保护检查 =====
+[OK] 0001-qnx-fix-build-with-sdp800-gcc12.patch
+[OK] 0002-qnx-fix-proc-state-elapsed.patch
+[OK] 0003-qnx-runtime-views.patch
+[OK] 0004-qnx-shmem-disk.patch
+[OK] 0005-qnx-rt-safe.patch
+[PASS] check_patches
+
+===== 2 构建 btop 与演示靶子 =====
+[PASS] build_qnx
+[PASS] build_demo
+[PASS] 产物为 QNX x86_64 ELF
+32a1a19b427b25064520ea96fe00688529910082509c36e5344a522041b3b4c3  /home/xie/btop-qnx8-port/dist/btop
+
+===== 3 QEMU =====
+[INFO] 启动 QEMU: smp=4 mem=2048M accel=-enable-kvm -cpu host
+[INFO] 等待 SSH 就绪（最长 300s）...
+[OK] SSH 就绪，用时 8s
+[PASS] QEMU 启动
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:1866MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
+Processes: 23, Threads: 142
+
+===== 4 部署演示靶子 =====
+[PASS] deploy_demo
+
+===== 5 重放场景 =====
+[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
+[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 12s 未崩溃
+[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
+[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 10s 未崩溃
+[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
+[PASS] 5 个场景均运行未崩溃
+
+===== 6 断言截图内容 =====
+[PASS] T 视图：绑核、策略、阻塞状态
+[PASS] 详情框：IPC 阻塞目标与运行时长
+[PASS] 服务端：RECEIVE 与通道
+[PASS] C 视图：按核分组
+[PASS] --rt-safe：徽章与线程优先级
+[PASS] 磁盘面板含 /dev/shmem
+
+===== 结果 =====
+[ALL PASS]

@@ -6,7 +6,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 ACTION="${1:-start}"
 if [ "$ACTION" = start ]; then
   [ -f "$REPO_ROOT/dist/demo/ipc_server" ] || { echo "[ERROR] 先运行 build_demo.sh" >&2; exit 1; }
-  qnx_ssh "mkdir -p /data/demo" || exit 1
+  # QNX 不允许覆盖正在执行的程序文件，先结束旧的演示进程
+  qnx_ssh "mkdir -p /data/demo; slay -f ipc_client ipc_server mc_burner >/dev/null 2>&1; sleep 1" || exit 1
   tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
   sed 's/\r$//' "$REPO_ROOT/demo/run_demo.sh" > "$tmp"
   qnx_scp "$REPO_ROOT"/dist/demo/* "root@127.0.0.1:/data/demo/" || exit 1
