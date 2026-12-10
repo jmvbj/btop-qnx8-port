@@ -1,0 +1,16 @@
+qnx: fix process state lookup, Elapsed time and an unchecked open()
+
+- qnx_proc_states is looked up with .at(), so a thread state missing from
+  the table throws std::out_of_range in the collector. STATE_SEND_NOTIFY is
+  missing, and STATE_TIMEOUT_MAX (an encoding limit, not a state) has the
+  same value (24) as STATE_CREATE, which hides the STATE_CREATE entry.
+  Use find() with 'U' (Unknown) as fallback, add STATE_SEND_NOTIFY, drop
+  STATE_TIMEOUT_MAX.
+- proc_info::cpu_s was set to debug_process_t::start_time, which is in
+  nanoseconds, while the detail box computes Elapsed in seconds; Elapsed
+  showed values like 19270649108. Store seconds, and keep the cpu_c
+  formula on the nanosecond start_time.
+- open("/proc/<pid>/ctl") was not checked before devctl() and close().
+
+Tested on QNX 8.0 x86_64 in QEMU/KVM: Elapsed now matches the process age
+(00:16:54 for a process started 17 minutes earlier).

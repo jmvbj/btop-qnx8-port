@@ -6,6 +6,7 @@ it is waiting for in the microkernel (thread state, `SEND/REPLY -> server(pid) c
 scheduling policy, channel queue depths).
 
 > QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
+> Step-by-step tutorial: [CODELAB.md](CODELAB.md). Upstream contributions: [docs/pr/](docs/pr/).
 
 ## Built on the official QNX port
 
