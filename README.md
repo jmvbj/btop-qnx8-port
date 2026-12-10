@@ -34,6 +34,7 @@ included. This is not a fork.
 | `0003` | **Runtime views**: per-thread collection, detail box QNX line, `T` thread view, `C` per-core view |
 | `0004` | `/dev/shmem` shown first in the disks panel (from the kernel's `cache_shmem` counter; `statvfs()` reports 0 for it) |
 | `0005` | `--rt-safe`: btop lowers itself to priority 5 before creating its threads; the CPU box shows the priority read back from the kernel |
+| `0006` | btop names its own threads `btop_main` / `btop_runner`, so they are recognisable in `pidin` and in the thread view |
 
 All changes to shared upstream files are inside `#if defined(__QNX__)`; `scripts/check_patches.py`
 verifies this.
@@ -43,8 +44,8 @@ verifies this.
 | Key / option | Effect |
 |---|---|
 | `Enter` on a process | Detail box gets a QNX line: `T1 REPLY -> ipc_server(2703381) ch2 12m \| cpu 0 mask all \| 2 chan (snd 1 rcv 0 rep 1) \| 3xRUNNING ...`; `Prio:` shows `20f`, `10r`, `10o` |
-| `T` | Thread view of the selected process: tid, name, state, prio+policy, last CPU, runmask, CPU%, blocked-on target |
-| `C` | Per-core view: threads grouped by the CPU they last ran on, `*` pinned to that core, `~` may migrate |
+| `T` or the `Threads` button | Thread view of the selected process: tid, name, state, prio+policy, last CPU, runmask, CPU% meter, what it waits for; title shows each channel's queues (`ch1 snd 1  ch2 rcv 1 rep 1`). Arrows / PgUp / PgDn / Home / End select and scroll |
+| `C` or the `Cores` button | Per-core view: load meter per core and the threads that last ran there (`*` pinned, `~` may migrate), all single-CPU-pinned threads of the system, and an IPC summary |
 | `--rt-safe` | Run btop at priority 5; badge `QNX rt-safe 5r` on the CPU box |
 
 ### Data sources
@@ -55,6 +56,19 @@ verifies this.
 | Thread name, runmask | `devctl(DCMD_PROC_THREADCTL)` with `_NTO_TCTL_NAME` and `_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT` (zero masks: read only; verified with `pidin` that masks are unchanged) |
 | Channels and queue depths | `devctl(DCMD_PROC_CHANNELS)` |
 | Shared memory | `/proc/vm/stats` `cache_shmem` |
+
+## Screenshots
+
+Colored PNGs rendered from the real terminal output of btop running on QNX 8.0 (`scripts/render_png.py`):
+
+| File | Shows |
+|---|---|
+| `docs/screenshots/shot_threads.png` | Thread view of the demo burner: pinned threads `0x1`/`0x2`, `20f`, MUTEX/CONDVAR |
+| `docs/screenshots/shot_server.png` | Demo server: `RECEIVE on ch2`, channel queues in the title |
+| `docs/screenshots/shot_client.png` | Detail box: `REPLY → ipc_server(pid) ch2` |
+| `docs/screenshots/shot_cores.png` | Per-core view, including io-sock's per-CPU pinned threads |
+| `docs/screenshots/shot_scroll.png` | Scrolling and selection in io-sock's 52 threads |
+| `docs/screenshots/shot_rtsafe.png` | `--rt-safe` badge, `btop_main` / `btop_runner` at `5r` |
 
 ## Evidence (QNX 8.0, QEMU + KVM, 4 vCPUs)
 

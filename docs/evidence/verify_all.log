@@ -1,4 +1,4 @@
-verify_all 2026-12-10T13:23:23Z  repo=?
+verify_all 2026-12-10T13:49:16Z  repo=?
 
 ===== 1 补丁宏保护检查 =====
 [OK] 0001-qnx-fix-build-with-sdp800-gcc12.patch
@@ -6,18 +6,19 @@ verify_all 2026-12-10T13:23:23Z  repo=?
 [OK] 0003-qnx-runtime-views.patch
 [OK] 0004-qnx-shmem-disk.patch
 [OK] 0005-qnx-rt-safe.patch
+[OK] 0006-qnx-thread-names.patch
 [PASS] check_patches
 
 ===== 2 构建 btop 与演示靶子 =====
 [PASS] build_qnx
 [PASS] build_demo
 [PASS] 产物为 QNX x86_64 ELF
-e39935e8fd65e30aa8b72113e8e404ce732e4163f81b9da76a6afa677af81f76  /home/xie/btop-qnx8-port/dist/btop
+062023856f26123efb5cb3758167341bc59a7406d9509619f93531e3b50c7a3e  /home/xie/btop-qnx8-port/dist/btop
 
 ===== 3 QEMU =====
 [PASS] QEMU 已在运行
 QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-CPU:X86_64 Release:8.0.0  FreeMem:1849MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
+CPU:X86_64 Release:8.0.0  FreeMem:1848MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
 Processes: 25, Threads: 154
 
 ===== 4 部署演示靶子 =====

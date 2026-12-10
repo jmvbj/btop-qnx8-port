@@ -119,6 +119,12 @@ def patch_0003():
     i = "src/btop_input.cpp"
     insert_after(i, '#include "btop_input.hpp"\n',
         QNX_IF + '#include "qnx/btop_qnx_ext.hpp"\n' + QNX_ENDIF)
+    # 线程视图打开时，方向键/翻页键在线程列表中移动（必须排在进程列表的方向键处理之前）
+    insert_before(i,
+        "\t\t\t\telse if (is_in(key, \"up\", \"down\", \"page_up\", \"page_down\", \"home\", \"end\") or (vim_keys and is_in(key, \"j\", \"k\", \"g\", \"G\"))) {\n",
+        QNX_IF
+        + "\t\t\t\telse if (QnxExt::thread_select(key)) {\n\t\t\t\t\tredraw = false;\n\t\t\t\t}\n"
+        + QNX_ENDIF)
     insert_before(i,
         "\t\t\t\telse keep_going = true;\n\n\t\t\t\tif (not keep_going) {\n\t\t\t\t\tRunner::run(\"proc\", no_update, redraw);",
         QNX_IF
@@ -195,11 +201,22 @@ def patch_0005():
         + QNX_ENDIF)
 
 
+def patch_0006():
+    """给 btop 自己的线程命名（btop_main / btop_runner），在 QNX 的 pidin 与线程视图中可辨认。"""
+    insert_after("src/btop.cpp", "\telse {\n\t\tGlobal::_runner_started = true;\n\t}\n",
+        QNX_IF
+        + "\t//? Name btop's own threads so they can be told apart in pidin and in the thread view\n"
+        + "\tpthread_setname_np(pthread_self(), \"btop_main\");\n"
+        + "\tpthread_setname_np(Runner::runner_id, \"btop_runner\");\n"
+        + QNX_ENDIF)
+
+
 PATCHES = {
     "0002": ("qnx-fix-proc-state-elapsed", patch_0002),
     "0003": ("qnx-runtime-views", patch_0003),
     "0004": ("qnx-shmem-disk", patch_0004),
     "0005": ("qnx-rt-safe", patch_0005),
+    "0006": ("qnx-thread-names", patch_0006),
 }
 
 

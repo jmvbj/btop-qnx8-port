@@ -341,7 +341,8 @@ namespace QnxExt {
 			case STATE_MUTEX:
 			case STATE_CONDVAR:
 			case STATE_SEM:
-				s = fmt::format("@{:#x}", t.blocked_sync);
+				//? Some sync objects (e.g. io-sock's semaphores) report no user address
+				if (t.blocked_sync != 0) s = fmt::format("@{:#x}", t.blocked_sync);
 				break;
 			case STATE_JOIN:
 				s = "tid " + std::to_string(t.blocked_tid);
@@ -488,6 +489,36 @@ namespace QnxExt {
 	}
 
 	namespace {
+		//? Thread view selection state; written by the input thread, read by the runner thread
+		std::atomic<int> sel_index{0};      // index into the thread list of the target process
+		std::atomic<int> sel_start{0};      // first visible thread
+		std::atomic<int> sel_count{0};      // threads in the last drawn list
+		std::atomic<int> sel_rows{1};       // visible thread rows in the last drawn list
+		int sel_target = 0;                 // pid the selection belongs to (runner thread only)
+	}
+
+	auto thread_select(std::string_view key) -> bool {
+		if (view.load() != static_cast<int>(View::Threads)) return false;
+		const int count = sel_count.load(), rows = std::max(1, sel_rows.load());
+		if (count == 0) return true;
+		int i = sel_index.load();
+		if (key == "up") i--;
+		else if (key == "down") i++;
+		else if (key == "page_up") i -= rows;
+		else if (key == "page_down") i += rows;
+		else if (key == "home") i = 0;
+		else if (key == "end") i = count - 1;
+		else return false;
+		i = std::clamp(i, 0, count - 1);
+		int start = sel_start.load();
+		if (i < start) start = i;
+		else if (i >= start + rows) start = i - rows + 1;
+		sel_index = i;
+		sel_start = std::clamp(start, 0, std::max(0, count - rows));
+		return true;
+	}
+
+	namespace {
 		auto cpu_text(double p) -> string {
 			return p >= 10.0 ? fmt::format("{:.0f}", p) : fmt::format("{:.1f}", p);
 		}
@@ -548,25 +579,45 @@ namespace QnxExt {
 				static Draw::Meter bar;
 				static int bar_width = 0;
 				if (bar_width != bar_w) { bar = Draw::Meter{bar_w, "cpu"}; bar_width = bar_w; }
-				const bool overflow = ext->threads.size() > static_cast<size_t>(rows);
-				for (const auto& t : ext->threads) {
-					if (row >= rows - (overflow ? 1 : 0)) break;
+				const int count = static_cast<int>(ext->threads.size());
+				//? Reset the selection when another process is shown; keep it valid when threads exit
+				if (sel_target != target) {
+					sel_target = target;
+					sel_index = 0;
+					sel_start = 0;
+				}
+				sel_count = count;
+				sel_rows = rows;
+				const int sel = std::clamp(sel_index.load(), 0, std::max(0, count - 1));
+				int start = std::clamp(sel_start.load(), 0, std::max(0, count - rows));
+				if (sel < start) start = sel;
+				else if (sel >= start + rows) start = sel - rows + 1;
+				sel_index = sel;
+				sel_start = start;
+
+				for (int i = start; i < count and row < rows; i++, row++) {
+					const auto& t = ext->threads[static_cast<size_t>(i)];
+					const bool selected = (i == sel);
+					//? On the selected row every color is replaced by the theme's selection colors
+					auto col = [&](const string& c) -> string { return selected ? Theme::c("selected_fg") : c; };
 					const string mask = runmask_string(t);
 					out += clear_row(y + 3 + row, x, width) + Fx::reset
-						+ Theme::c("inactive_fg") + rjust(std::to_string(t.tid), 5) + ' '
-						+ (t.name.empty() ? Theme::c("inactive_fg") : Theme::c("main_fg")) + ljust(thread_label(t), name_w, true) + ' '
-						+ state_color(t.state) + (t.state == STATE_RUNNING ? Fx::b : "") + ljust(state_name(t.state), 10) + Fx::ub
-						+ policy_color(t.policy) + rjust(prio_string(t), 7)
-						+ Theme::c("main_fg") + rjust(std::to_string(t.last_cpu), 4)
-						+ (mask == "all" ? Theme::c("inactive_fg") : Theme::g("cached").at(70)) + rjust(mask, 6) + ' '
-						+ bar(static_cast<int>(std::round(t.cpu_p))) + Theme::c("main_fg") + rjust(cpu_text(t.cpu_p), 5) + "  "
-						+ state_color(t.state) + ljust(blocked_string(t, plist), blk_w, true);
-					row++;
+						+ (selected ? Theme::c("selected_bg") + Theme::c("selected_fg") + Fx::b + string(static_cast<size_t>(width - 2), ' ') + Mv::l(width - 2) : "")
+						+ col(Theme::c("inactive_fg")) + rjust(std::to_string(t.tid), 5) + ' '
+						+ col(t.name.empty() ? Theme::c("inactive_fg") : Theme::c("main_fg")) + ljust(thread_label(t), name_w, true) + ' '
+						+ col(state_color(t.state)) + ljust(state_name(t.state), 10)
+						+ col(policy_color(t.policy)) + rjust(prio_string(t), 7)
+						+ col(Theme::c("main_fg")) + rjust(std::to_string(t.last_cpu), 4)
+						+ col(mask == "all" ? Theme::c("inactive_fg") : Theme::g("cached").at(70)) + rjust(mask, 6) + ' '
+						+ bar(static_cast<int>(std::round(t.cpu_p))) + (selected ? Theme::c("selected_bg") : "")
+						+ col(Theme::c("main_fg")) + rjust(cpu_text(t.cpu_p), 5) + "  "
+						+ col(state_color(t.state)) + ljust(blocked_string(t, plist), blk_w, true) + Fx::reset;
 				}
-				if (overflow) {
-					out += clear_row(y + 3 + row, x, width) + Theme::c("inactive_fg")
-						+ fmt::format("… {} more threads", ext->threads.size() - static_cast<size_t>(row));
-					row++;
+
+				//? Scroll position on the right edge of the label row, like the process list counter
+				if (count > rows) {
+					const string pos = fmt::format(" {}-{}/{} ", start + 1, std::min(count, start + rows), count);
+					out += Mv::to(y + 2, x + width - 1 - static_cast<int>(pos.size())) + Theme::c("inactive_fg") + pos;
 				}
 			}
 			for (; row < rows; row++) out += clear_row(y + 3 + row, x, width);

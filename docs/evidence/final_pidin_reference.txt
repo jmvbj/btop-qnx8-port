@@ -1,37 +1,37 @@
      pid tid name                         prio STATE          Blocked                     
-13824021   1 data/demo/ipc_server          10f RECEIVE        2                           
+19456021   1 data/demo/ipc_server          10f RECEIVE        2                           
      pid tid name                         prio STATE          Blocked                     
-13836310   1 data/demo/ipc_client          10r REPLY          13824021                    
-13836311   1 data/demo/ipc_client          10r SEND           13824021                    
+19468310   1 data/demo/ipc_client          10r REPLY          19456021                    
+19468311   1 data/demo/ipc_client          10r SEND           19456021                    
      pid tid name                         prio STATE          Blocked                     
-13836312   1 data/demo/mc_burner           10r JOIN           2                           
-13836312   2 data/demo/mc_burner           10r NANOSLEEP                                  
-13836312   3 data/demo/mc_burner           20f NANOSLEEP                                  
-13836312   4 data/demo/mc_burner           10o NANOSLEEP                                  
-13836312   5 data/demo/mc_burner           10r NANOSLEEP                                  
-13836312   6 data/demo/mc_burner           10r MUTEX          (0x1b80d21018) 13836312-05 #
-13836312   7 data/demo/mc_burner           10r CONDVAR        (0x1b80d21008)              
+19468312   1 data/demo/mc_burner           10r JOIN           2                           
+19468312   2 data/demo/mc_burner           10r RUNNING                                    
+19468312   3 data/demo/mc_burner           20f RUNNING                                    
+19468312   4 data/demo/mc_burner           10o RUNNING                                    
+19468312   5 data/demo/mc_burner           10r NANOSLEEP                                  
+19468312   6 data/demo/mc_burner           10r MUTEX          (0x1f58844018) 19468312-05 #
+19468312   7 data/demo/mc_burner           10r CONDVAR        (0x1f58844008)              
 --- mc_burner 线程绑核掩码 ---
      pid  tid thread name          STATE          
-13836312    1 burner_main          JOIN           
+19468312    1 burner_main          JOIN           
 	Runmask     : 0x0000000f
 	Inherit Mask: 0x0000000f
-13836312    2 burn_cpu0            NANOSLEEP      
+19468312    2 burn_cpu0            RUNNING        
 	Runmask     : 0x00000001
 	Inherit Mask: 0x0000000f
-13836312    3 burn_cpu1            NANOSLEEP      
+19468312    3 burn_cpu1            RUNNING        
 	Runmask     : 0x00000002
 	Inherit Mask: 0x0000000f
-13836312    4 burn_float           NANOSLEEP      
+19468312    4 burn_float           RUNNING        
 	Runmask     : 0x0000000f
 	Inherit Mask: 0x0000000f
-13836312    5 lock_owner           NANOSLEEP      
+19468312    5 lock_owner           NANOSLEEP      
 	Runmask     : 0x0000000f
 	Inherit Mask: 0x0000000f
-13836312    6 lock_waiter          MUTEX          
+19468312    6 lock_waiter          MUTEX          
 	Runmask     : 0x0000000f
 	Inherit Mask: 0x0000000f
-13836312    7 cond_waiter          CONDVAR        
+19468312    7 cond_waiter          CONDVAR        
 	Runmask     : 0x0000000f
 	Inherit Mask: 0x0000000f
 

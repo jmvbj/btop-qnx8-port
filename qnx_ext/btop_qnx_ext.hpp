@@ -27,6 +27,7 @@ tab-size = 4
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -98,6 +99,10 @@ namespace QnxExt {
 	extern std::atomic<int> view;
 	void toggle_view(View v);
 	auto draw_view(const std::vector<Proc::proc_info>& plist, int x, int y, int width, int height) -> std::string;
+
+	//? Thread view selection: up/down/page_up/page_down/home/end move the highlighted thread.
+	//? Called from the input thread; returns true if the key was handled.
+	auto thread_select(std::string_view key) -> bool;
 
 	//? "Threads" / "Cores" buttons on the proc box border, right-aligned to end at max_col.
 	//? Returns an empty string (and removes the mouse mappings) when they don't fit after min_col.

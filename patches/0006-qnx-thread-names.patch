@@ -1,0 +1,16 @@
+diff --git a/src/btop.cpp b/src/btop.cpp
+index ff6677d..4d9e579 100755
+--- a/src/btop.cpp
++++ b/src/btop.cpp
+@@ -1099,6 +1099,11 @@ static auto configure_tty_mode(std::optional<bool> force_tty) {
+ 	else {
+ 		Global::_runner_started = true;
+ 	}
++#if defined(__QNX__)
++	//? Name btop's own threads so they can be told apart in pidin and in the thread view
++	pthread_setname_np(pthread_self(), "btop_main");
++	pthread_setname_np(Runner::runner_id, "btop_runner");
++#endif
+ 
+ 	//? Calculate sizes of all boxes
+ 	Config::presetsValid(Config::getS("presets"));
