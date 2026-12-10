@@ -1,11 +1,11 @@
 # btop-qnx8-port
 
 QNX-specific runtime views for [btop](https://github.com/aristocratos/btop) on **QNX OS 8.0**:
-thread-level multicore placement (last CPU, runmask, per-core thread map) and microkernel IPC
-visibility (thread states, `REPLY -> waiting on PID X (name)`, priority + scheduling policy,
-channel queue depths).
+where every thread runs on a multicore system (last CPU, runmask, per-core thread map) and what
+it is waiting for in the microkernel (thread state, `SEND/REPLY -> server(pid) chN`, priority with
+scheduling policy, channel queue depths).
 
-> **Status: work in progress** (QNX Global Hackathon 2026, Open-Source Contribution & Ports).
+> QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
 
 ## Built on the official QNX port
 
@@ -13,48 +13,99 @@ The base port of btop to QNX is **not** ours. It is the official port by QNX / B
 [`qnx-ports/btop`](https://github.com/qnx-ports/btop) (branch `qnx-1.4.6`), which already provides
 the CPU (per core), memory, disk, network and process panels.
 
-This repository contains **only our work**, applied on top of that port at a pinned commit:
+This repository contains **only our work**, applied on top of that port at a pinned commit
+(`qnx-ports/btop@6aaf30b`). Upstream projects are referenced by URL; no upstream history is
+included. This is not a fork.
 
 | Path | Content |
 |---|---|
-| `patches/` | Incremental patches against `qnx-ports/btop@6aaf30b` |
-| `qnx_ext/` | New QNX-only source files referenced by the patches |
-| `scripts/` | Build, image, QEMU and verification scripts |
-| `docs/` | Header notes, gap analysis, evidence from real QNX 8.0 runs |
+| `patches/` | Five incremental patches against `qnx-ports/btop@6aaf30b` |
+| `qnx_ext/` | New QNX-only sources (`btop_qnx_ext.{hpp,cpp}`) copied into `src/qnx/` at build time |
+| `demo/` | Demo target programs: IPC server/clients and a multicore burner |
+| `scripts/` | Build, image, QEMU, deploy, scenario and verification scripts |
+| `docs/` | Header notes, gap analysis, PR notes, evidence from real QNX 8.0 runs |
 
-Upstream projects are referenced by URL; no upstream history is included. This is not a fork.
+## What the patches add
 
-## Current results
+| Patch | Content |
+|---|---|
+| `0001` | **Build fix**: the official branch does not build with the current SDP 8.0 toolchain (GCC 12.2): missing `-D_QNX_SOURCE`; a `constexpr` function calling `getenv()` |
+| `0002` | **Bug fixes** in the QNX backend: state table missing `STATE_SEND_NOTIFY` and looked up with `.at()` (throws on unknown states); `Elapsed` in the detail box shown as garbage (ns used as seconds); unchecked `open()` |
+| `0003` | **Runtime views**: per-thread collection, detail box QNX line, `T` thread view, `C` per-core view |
+| `0004` | `/dev/shmem` shown first in the disks panel (from the kernel's `cache_shmem` counter; `statvfs()` reports 0 for it) |
+| `0005` | `--rt-safe`: btop lowers itself to priority 5 before creating its threads; the CPU box shows the priority read back from the kernel |
 
-- `patches/0001`: the official branch does not build with the current QNX SDP 8.0 toolchain
-  (GCC 12.2): missing `_QNX_SOURCE`, and a `constexpr` function calling `getenv()`. Fixed with a
-  minimal patch.
-- Built and run on QNX 8.0 in QEMU (KVM, 4 vCPUs): see `docs/evidence/baseline_screen.txt`.
+All changes to shared upstream files are inside `#if defined(__QNX__)`; `scripts/check_patches.py`
+verifies this.
+
+### Keys and options (QNX only)
+
+| Key / option | Effect |
+|---|---|
+| `Enter` on a process | Detail box gets a QNX line: `T1 REPLY -> ipc_server(2703381) ch2 12m \| cpu 0 mask all \| 2 chan (snd 1 rcv 0 rep 1) \| 3xRUNNING ...`; `Prio:` shows `20f`, `10r`, `10o` |
+| `T` | Thread view of the selected process: tid, name, state, prio+policy, last CPU, runmask, CPU%, blocked-on target |
+| `C` | Per-core view: threads grouped by the CPU they last ran on, `*` pinned to that core, `~` may migrate |
+| `--rt-safe` | Run btop at priority 5; badge `QNX rt-safe 5r` on the CPU box |
+
+### Data sources
+
+| View | QNX interface |
+|---|---|
+| Thread state, prio, policy, last CPU, blocked target | `devctl(DCMD_PROC_TIDSTATUS)`: `state`, `priority`, `policy`, `last_cpu`, `blocked.connect.pid/chid`, `blocked.sync.sync`, `sutime` |
+| Thread name, runmask | `devctl(DCMD_PROC_THREADCTL)` with `_NTO_TCTL_NAME` and `_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT` (zero masks: read only; verified with `pidin` that masks are unchanged) |
+| Channels and queue depths | `devctl(DCMD_PROC_CHANNELS)` |
+| Shared memory | `/proc/vm/stats` `cache_shmem` |
+
+## Evidence (QNX 8.0, QEMU + KVM, 4 vCPUs)
+
+Text screenshots rendered from the real terminal output with `scripts/render_tty.py`:
+
+| File | Shows |
+|---|---|
+| `docs/evidence/baseline_screen.txt` | Official port, built with patch 0001 only |
+| `docs/evidence/final_threads_mc_burner_screen.txt` | `T` view: pinned threads `0x1`/`0x2`, `20f`, `MUTEX`/`CONDVAR` with sync addresses |
+| `docs/evidence/final_detail_ipc_client_screen.txt` | Detail box: `SEND -> ipc_server(pid) ch1`, fixed `Elapsed` |
+| `docs/evidence/final_threads_ipc_server_screen.txt` | Server `RECEIVE on ch2`, 2 channels with queue depths |
+| `docs/evidence/final_cores_screen.txt` | `C` view |
+| `docs/evidence/final_rtsafe_screen.txt` | `--rt-safe`: both btop threads at `5r`, badge |
+| `docs/evidence/final_pidin_reference.txt` | `pidin` output for the same demo programs, for cross-checking |
 
 ## Build
 
-Requirements: Linux host (tested on Ubuntu 24.04 under WSL2), QNX SDP 8.0 installed at `~/qnx800`.
+Requirements: Linux host (tested on Ubuntu 24.04 under WSL2), QNX SDP 8.0 at `~/qnx800`
+(override with `QNX_SDP_ENV`).
 
 ```sh
-./scripts/build_qnx.sh          # clone qnx-ports/btop@6aaf30b, apply patches, cross-compile
+./scripts/build_qnx.sh          # clone qnx-ports/btop@6aaf30b, copy qnx_ext/, apply patches, cross-compile
+./scripts/build_demo.sh         # demo programs -> dist/demo/
 file dist/btop                  # ELF 64-bit x86-64, interpreter /usr/lib/ldqnx-64.so.2
 ```
 
 | Item | Value |
 |---|---|
 | QNX version | QNX OS 8.0 (SDP 8.0, `uname`: `QNX qnx8 8.0.0 ... x86pc x86_64`) |
-| Target | QEMU x86_64, KVM, 4 vCPUs, 2 GiB, image built with `mkqnximage` |
+| Target | QEMU x86_64 with KVM, 4 vCPUs, 2 GiB, image built with `mkqnximage` |
 | Toolchain | `ntox86_64-g++ 12.2.0` from SDP 8.0 |
 
 ## Run on a QNX 8.0 QEMU target
 
 ```sh
 ./scripts/build_image.sh        # mkqnximage: x86_64, 4 CPUs, static IP 10.0.2.15, root ssh key
-./scripts/run_qemu.sh start     # KVM, user networking, ssh on 127.0.0.1:2222
+./scripts/run_qemu.sh start     # KVM required (TCG: sshd crashed in our tests), ssh on 127.0.0.1:2222
+./scripts/deploy_demo.sh start  # start ipc_server, two ipc_clients and mc_burner on the target
 ./scripts/deploy_run.sh 8       # copy dist/btop to /data/btop and smoke-test it in a 160x45 tty
+./scripts/collect_evidence.sh   # replay all scenarios and render text screenshots
 ```
 
-Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/btop --force-utf`.
+Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/btop --force-utf --rt-safe`.
+
+## Observed QNX behaviour
+
+- The demo server sets `SCHED_FIFO` priority 40, yet runs at `10f` after receiving from a
+  priority-10 client, and `real_priority` is also 10: QNX message passing changed the server
+  thread's priority, including the base value reported by procfs.
+- `DCMD_PROC_TIDSTATUS` returns the first thread with `tid >=` the requested one, which allows
+  iterating all threads with one call per thread.
 
 ## License
 

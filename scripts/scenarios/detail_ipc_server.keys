@@ -1,0 +1,7 @@
+# 过滤 ipc_server，打开详情框，再按 T 查看线程
+4 f
+0.5 ipc_server
+0.5 \r
+1 \e[B
+0.7 \r
+2 T

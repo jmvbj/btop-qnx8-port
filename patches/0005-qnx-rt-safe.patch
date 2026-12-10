@@ -1,0 +1,99 @@
+diff --git a/src/btop.cpp b/src/btop.cpp
+index 89ec7df..ff6677d 100755
+--- a/src/btop.cpp
++++ b/src/btop.cpp
+@@ -63,6 +63,9 @@ tab-size = 4
+ #include "btop_theme.hpp"
+ #include "btop_draw.hpp"
+ #include "btop_menu.hpp"
++#if defined(__QNX__)
++#include "qnx/btop_qnx_ext.hpp"
++#endif
+ #include "fmt/core.h"
+ #include "fmt/ostream.h"
+ 
+@@ -1084,6 +1087,10 @@ static auto configure_tty_mode(std::optional<bool> force_tty) {
+ 	sigemptyset(&mask);
+ 	sigaddset(&mask, SIGUSR1);
+ 	pthread_sigmask(SIG_BLOCK, &mask, &Input::signal_mask);
++#if defined(__QNX__)
++	//? --rt-safe: lower the main thread before the runner thread is created, so it inherits the priority
++	if (cli.rt_safe) QnxExt::apply_rt_safe(QnxExt::rt_safe_priority);
++#endif
+ 
+ 	if (pthread_create(&Runner::runner_id, nullptr, &Runner::_runner, nullptr) != 0) {
+ 		Global::exit_error_msg = "Failed to create _runner thread!";
+diff --git a/src/btop_cli.cpp b/src/btop_cli.cpp
+index a5f7f7c..cb53f0a 100644
+--- a/src/btop_cli.cpp
++++ b/src/btop_cli.cpp
+@@ -83,6 +83,12 @@ namespace Cli {
+ 				cli.force_utf = true;
+ 				continue;
+ 			}
++#if defined(__QNX__)
++			if (arg == "--rt-safe") {
++				cli.rt_safe = true;
++				continue;
++			}
++#endif
+ 			if (arg == "-l" || arg == "--low-color") {
+ 				cli.low_color = true;
+ 				continue;
+@@ -253,6 +259,9 @@ namespace Cli {
+ 			"  {2}-d, --debug{1}             Start in debug mode with additional logs and metrics\n"
+ 			"  {2}-f, --filter{1} <filter>   Set an initial process filter\n"
+ 			"  {2}    --force-utf{1}         Override automatic UTF locale detection\n"
++#if defined(__QNX__)
++			"  {2}    --rt-safe{1}           QNX: run at priority 5 so btop never preempts real-time threads\n"
++#endif
+ 			"  {2}-l, --low-color{1}         Disable true color, 256 colors only\n"
+ 			"  {2}-p, --preset{1} <id>       Start with a preset (0-9)\n"
+ 			"  {2}-t, --tty{1}               Force tty mode with ANSI graph symbols and 16 colors only\n"
+diff --git a/src/btop_cli.hpp b/src/btop_cli.hpp
+index 69e1f9d..95f154c 100644
+--- a/src/btop_cli.hpp
++++ b/src/btop_cli.hpp
+@@ -32,6 +32,10 @@ namespace Cli {
+ 		std::optional<stdfs::path> themes_dir;
+ 		// The initial refresh rate
+ 		std::optional<std::uint32_t> updates;
++#if defined(__QNX__)
++		// Run btop at a low priority so it never preempts real-time threads
++		bool rt_safe {};
++#endif
+ 	};
+ 
+ 	using Result = std::expected<Cli, std::int32_t>;
+diff --git a/src/btop_draw.cpp b/src/btop_draw.cpp
+index aeedf31..28e66a6 100644
+--- a/src/btop_draw.cpp
++++ b/src/btop_draw.cpp
+@@ -598,6 +598,12 @@ namespace Cpu {
+ 			out += Mv::to(button_y, x + 16) + title_left + Theme::c("hi_fg") + Fx::b + 'p' + Theme::c("title") + "reset "
+ 				+ (Config::current_preset < 0 ? "*" : to_string(Config::current_preset)) + Fx::ub + title_right;
+ 			Input::mouse_mappings["p"] = {button_y, x + 17, 1, 8};
++#if defined(__QNX__)
++			//? QNX --rt-safe badge on the opposite border of the buttons
++			if (const string badge = QnxExt::rt_safe_badge(); not badge.empty())
++				out += Mv::to(cpu_bottom ? y : y + height - 1, x + 2) + Theme::c("cpu_box") + Symbols::title_left_down
++					+ Fx::b + Theme::c("hi_fg") + badge + Fx::ub + Theme::c("cpu_box") + Symbols::title_right_down;
++#endif
+ 			const string update = to_string(Config::getI("update_ms")) + "ms";
+ 			out += Mv::to(button_y, x + width - update.size() - 8) + title_left + Fx::b + Theme::c("hi_fg") + "- " + Theme::c("title") + update
+ 				+ Theme::c("hi_fg") + " +" + Fx::ub + title_right;
+diff --git a/src/btop_menu.cpp b/src/btop_menu.cpp
+index 75ec31c..3da12d7 100644
+--- a/src/btop_menu.cpp
++++ b/src/btop_menu.cpp
+@@ -200,6 +200,10 @@ namespace Menu {
+ 		{"c", "Toggle per-core cpu usage of processes."},
+ 		{"r", "Reverse sorting order in processes box."},
+ 		{"e", "Toggle processes tree view."},
++#if defined(__QNX__)
++		{"T", "QNX: threads of the selected process (state, IPC target, prio, cpu, runmask)."},
++		{"C", "QNX: threads grouped by the CPU they last ran on."},
++#endif
+ 		{"%", "Toggles memory display mode in processes box."},
+ 		{"Selected +, -", "Expand/collapse the selected process in tree view."},
+ 		{"Selected t", "Terminate selected process with SIGTERM - 15."},

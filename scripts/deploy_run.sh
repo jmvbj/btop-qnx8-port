@@ -29,8 +29,28 @@ REMOTE="rm -f /tmp/btop_alive; export TERM=xterm-256color; \
 cmdfile="$(mktemp)"; trap 'rm -f "$cmdfile"' EXIT
 printf '%s' "$REMOTE" > "$cmdfile"
 ssh_cmd="ssh ${QNX_SSH_OPTS[*]} -tt -p $QNX_SSH_PORT root@127.0.0.1"
-script -q -e -c "stty rows $ROWS cols $COLS; $ssh_cmd \"\$(cat $cmdfile)\"" /dev/null \
-  < /dev/null > "$EVID/${TAG}_tty_raw.txt" 2>&1
+
+# 按键注入：KEYS_FILE 指向场景文件，每行"延迟秒 按键"，按键支持 printf 转义（\r 回车，\e[B 下箭头）；# 开头为注释
+feed_keys() {
+  local d k
+  if [ -n "${KEYS_FILE:-}" ]; then
+    [ -f "$KEYS_FILE" ] || { echo "[ERROR] 找不到场景文件 $KEYS_FILE" >&2; return 1; }
+    while read -r d k; do
+      [ -z "$d" ] || [[ "$d" == \#* ]] && continue
+      sleep "$d"
+      if [[ "$k" == *\\* ]]; then
+        # shellcheck disable=SC2059
+        printf "$k"                      # 含转义的特殊键（回车、方向键）整体发送
+      else
+        local i                          # 普通文本逐字符发送，否则 btop 会把整串当作一个按键
+        for ((i = 0; i < ${#k}; i++)); do printf '%s' "${k:i:1}"; sleep 0.05; done
+      fi
+    done < <(sed 's/\r$//' "$KEYS_FILE")
+  fi
+  sleep $((SECS + 3))   # 保持输入端打开，直到远端计时器结束 btop
+}
+feed_keys | script -q -e -c "stty rows $ROWS cols $COLS; $ssh_cmd \"\$(cat $cmdfile)\"" /dev/null \
+  > "$EVID/${TAG}_tty_raw.txt" 2>&1
 grep -a -o -E 'BTOP_EXIT=[0-9]+|ALIVE|Terminal size too small' "$EVID/${TAG}_tty_raw.txt" | tee "$EVID/${TAG}_smoke.txt"
 echo "[INFO] 原始终端输出 $(wc -c < "$EVID/${TAG}_tty_raw.txt") 字节 -> ${TAG}_tty_raw.txt"
 

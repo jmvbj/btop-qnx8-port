@@ -5,7 +5,7 @@
 set -euo pipefail
 SRC="${1:?源目录}"; DST="${2:?目标目录}"
 mkdir -p "$DST"
-rsync -a --exclude '.git/' --exclude 'build_work/' --exclude 'build_work_ref/' --exclude 'dist/' "$SRC"/ "$DST"/
+rsync -rlt --exclude '.git/' --exclude 'build_work/' --exclude 'build_work_ref/' --exclude 'dist/' "$SRC"/ "$DST"/
 # Windows 编辑器可能写入 CRLF 或 BOM，统一转换
 find "$DST/scripts" "$DST/patches" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.patch' \) -exec sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' {} +
 [ -d "$DST/qnx_ext" ] && find "$DST/qnx_ext" "$DST/demo" -type f -exec sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' {} + 2>/dev/null || true

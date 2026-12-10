@@ -1,0 +1,45 @@
+diff --git a/src/qnx/btop_collect.cpp b/src/qnx/btop_collect.cpp
+index 274dac5..bd33bf8 100644
+--- a/src/qnx/btop_collect.cpp
++++ b/src/qnx/btop_collect.cpp
+@@ -278,6 +278,7 @@ namespace Mem {
+ 	bool has_swap{};
+ 	mem_info current_mem {};
+ 	uint64_t totalRam = 0;
++	uint64_t shmem_bytes = 0;  // cache_shmem from /proc/vm/stats
+ 	int disk_ios{};
+ 	vector<string> last_found;
+ 
+@@ -325,6 +326,7 @@ namespace Mem {
+ 					cacheRam += value;
+ 				} else if (label == "cache_shmem") {
+ 					cacheRam += value;
++					shmem_bytes = value;
+ 				}
+ 			}
+ 			
+@@ -427,6 +429,24 @@ namespace Mem {
+ 				if (mp != "/")
+ 				mem.disks_order.push_back(mp);
+ 
++			//? POSIX shared memory objects live in RAM under /dev/shmem. statvfs() reports 0 for it,
++			//? so show the kernel's cache_shmem counter against total RAM as the first disk entry.
++			const bool shm_filtered = not filter.empty() and (filter_exclude == v_contains(filter, "/dev/shmem"s));
++			if (totalRam > 0 and not shm_filtered) {
++				auto &shm = disks["/dev/shmem"];
++				if (shm.name.empty()) {
++					shm.name = "shmem";
++					shm.dev = "/dev/shmem";
++					shm.fstype = "shmem";
++				}
++				shm.total = (int64_t)totalRam;
++				shm.used = (int64_t)min(shmem_bytes, totalRam);
++				shm.free = shm.total - shm.used;
++				shm.used_percent = (int)round(((double)shm.used * 100.0) / shm.total);
++				shm.free_percent = 100 - shm.used_percent;
++				mem.disks_order.insert(mem.disks_order.begin(), "/dev/shmem");
++			}
++
+ 			disk_ios = 0;
+ 		}
+ 

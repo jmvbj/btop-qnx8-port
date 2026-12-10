@@ -1,0 +1,37 @@
+     pid tid name                         prio STATE          Blocked                     
+ 2703381   1 data/demo/ipc_server          10f RECEIVE        2                           
+     pid tid name                         prio STATE          Blocked                     
+ 2715670   1 data/demo/ipc_client          10r REPLY          2703381                     
+ 2715671   1 data/demo/ipc_client          10r SEND           2703381                     
+     pid tid name                         prio STATE          Blocked                     
+ 2715672   1 data/demo/mc_burner           10r JOIN           2                           
+ 2715672   2 data/demo/mc_burner           10r RUNNING                                    
+ 2715672   3 data/demo/mc_burner           20f NANOSLEEP                                  
+ 2715672   4 data/demo/mc_burner           10o NANOSLEEP                                  
+ 2715672   5 data/demo/mc_burner           10r NANOSLEEP                                  
+ 2715672   6 data/demo/mc_burner           10r MUTEX          (0x3854c1c018) 2715672-05 #0
+ 2715672   7 data/demo/mc_burner           10r CONDVAR        (0x3854c1c008)              
+--- mc_burner 线程绑核掩码 ---
+     pid  tid thread name          STATE          
+ 2715672    1 burner_main          JOIN           
+	Runmask     : 0x0000000f
+	Inherit Mask: 0x0000000f
+ 2715672    2 burn_cpu0            RUNNING        
+	Runmask     : 0x00000001
+	Inherit Mask: 0x0000000f
+ 2715672    3 burn_cpu1            RUNNING        
+	Runmask     : 0x00000002
+	Inherit Mask: 0x0000000f
+ 2715672    4 burn_float           RUNNING        
+	Runmask     : 0x0000000f
+	Inherit Mask: 0x0000000f
+ 2715672    5 lock_owner           NANOSLEEP      
+	Runmask     : 0x0000000f
+	Inherit Mask: 0x0000000f
+ 2715672    6 lock_waiter          MUTEX          
+	Runmask     : 0x0000000f
+	Inherit Mask: 0x0000000f
+ 2715672    7 cond_waiter          CONDVAR        
+	Runmask     : 0x0000000f
+	Inherit Mask: 0x0000000f
+

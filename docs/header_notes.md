@@ -47,6 +47,14 @@
 - `pthread_timedjoin` 存在（官方补丁已使用），`getloadavg` 不存在（官方补丁显示 "Unavailable"）。
 - `ClockId(pid, tid)` + `ClockTime` 可取任一线程 CPU 时间，可作为 S1 的备选来源。
 
+## 6b. 目标机实测修正（2026-12-10）
+- `blocked.sync` 有 `id` 与 `sync` 两个字段：**同步对象地址是 `sync`**（与 `pidin` 显示一致）；`id` 比它大 4。
+- `DCMD_PROC_THREADCTL` 以 `O_RDONLY` 打开的 `/proc/<pid>/ctl` 即可执行 `_NTO_TCTL_NAME`（`new_name_len = -1`）与 `_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT`（两个掩码全 0），root 下成功；执行后用 `pidin` 复查，Runmask 未改变。
+- `DCMD_PROC_TIDSTATUS` 返回 `tid >=` 请求值的第一个线程，可用于遍历全部线程。
+- `debug_process_t.start_time` 是从纪元起算的纳秒数（修正后 Elapsed 与实际运行时长一致）。
+- 服务端线程接收优先级 10 的客户端消息后，`priority` 与 `real_priority` 都变为 10（设定值为 FIFO 40）。
+- `/proc/vm/stats` 的 `cache_shmem` 随 `/dev/shmem` 对象写入精确变化（写入 16MiB，增加 16MiB）；`vm_shmem` 随对象个数变化。
+
 ## 7. 对设计的修正
 | 原设计 | 修正 |
 |---|---|

@@ -36,9 +36,9 @@
 |---|---|---|---|---|
 | B1 | `Makefile` QNX 分支 | 缺 `-D_QNX_SOURCE`，SDP 8.0 + GCC 12.2 下 `isatty`/`kill`/`getpid` 不可见，**无法编译** | 高 | 已修复：`patches/0001` |
 | B2 | `src/btop_config.cpp` | `constexpr` 函数调用 `getenv`，GCC 12 报错（GCC 13+ 放行） | 高 | 已修复：`patches/0001` |
-| B3 | `Proc::qnx_proc_states` | 表里没有 `STATE_SEND_NOTIFY`（30）；`STATE_TIMEOUT_MAX` 与 `STATE_CREATE` 都等于 24，`STATE_CREATE` 那一项实际不生效；使用 `.at()` 查表，遇到不在表中的状态会抛 `std::out_of_range`，可能导致采集线程异常 | 中 | 待在目标机复现 |
-| B4 | `Proc::collect` | `new_proc.cpu_s` 先按 uptime 赋值，随后被 `info.start_time`（ns）覆盖；详情框的运行时长用 `tv_sec - cpu_s` 计算，单位不一致 | 中 | 待在目标机核对详情框 "Elapsed" 显示 |
-| B5 | `Proc::collect` | `open(ctl)` 失败未检查，随后对 `-1` 调用 `devctl` 与 `close` | 低 | 记录 |
+| B3 | `Proc::qnx_proc_states` | 表里没有 `STATE_SEND_NOTIFY`（30）；`STATE_TIMEOUT_MAX` 与 `STATE_CREATE` 都等于 24，`STATE_CREATE` 那一项实际不生效；使用 `.at()` 查表，遇到不在表中的状态会抛 `std::out_of_range` | 中 | 已修复：`patches/0002`（按代码审查修复，未在目标机上触发该状态） |
+| B4 | `Proc::collect` | `new_proc.cpu_s` 被赋值为 `info.start_time`（纳秒），详情框按秒计算运行时长 | 中 | **已在目标机复现**（Elapsed 显示 `19270649108`）；已修复：`patches/0002`，修复后显示 `00:16:54`，与实际一致 |
+| B5 | `Proc::collect` | `open(ctl)` 失败未检查，随后对 `-1` 调用 `devctl` 与 `close` | 低 | 已修复：`patches/0002` |
 
 ## 4. 待用户决策
 - **M5 `/dev/shmem` 数据源**：`statvfs` 对 `/dev/shmem` 返回全 0，原设计"用 statvfs 显示占用"不可行。可选：

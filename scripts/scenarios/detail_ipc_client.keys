@@ -1,0 +1,6 @@
+# 过滤 ipc_client，选中第一行，回车打开详情框
+4 f
+0.5 ipc_client
+0.5 \r
+1 \e[B
+0.7 \r
