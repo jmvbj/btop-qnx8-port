@@ -97,8 +97,17 @@ def patch_0003():
     insert_after(d, '\t\t\t\t+ Theme::c("title") + Fx::b + detailed.memory;\n',
         QNX_IF
         + "\t\t\t//? QNX: main thread state, IPC blocking target, cpu/runmask, channels and thread states\n"
-        + '\t\t\tout += Mv::to(d_y + 3, d_x + 1) + Theme::c("proc_misc") + Fx::ub\n'
-        + "\t\t\t\t+ ljust(QnxExt::detail_line(detailed.entry.pid, plist, d_width - 2), d_width - 2, true);\n"
+        + "\t\t\tout += Mv::to(d_y + 3, d_x + 1) + Fx::ub + QnxExt::detail_line(detailed.entry.pid, plist, d_width - 2);\n"
+        + QNX_ENDIF)
+    insert_after(d, "\t\t\tconst int sort_pos = x + width - sort_len - 8;\n",
+        QNX_IF
+        + "\t\t\t//? QNX: Threads / Cores view buttons between the filter and the per-core button, when there is room\n"
+        + "\t\t\t{\n"
+        + "\t\t\t\tconst int filter_end = x + 9 + 3 + (filter_text.empty() ? 5 : 1 + (int)ulen(filter_text))\n"
+        + "\t\t\t\t\t+ (not filtering and not filter_text.empty() ? 4 : 0) + (filtering ? 2 : 0);\n"
+        + "\t\t\t\tconst int right_end = (width > 55 + sort_len ? sort_pos - 25 : (width > 45 + sort_len ? sort_pos - 15 : sort_pos - 6));\n"
+        + "\t\t\t\tout += QnxExt::view_buttons(y, filter_end + 1, right_end - 1);\n"
+        + "\t\t\t}\n"
         + QNX_ENDIF)
     insert_after(d, "\t\twhile (lc++ < height - 3) out += Mv::to(y+lc+1, x+1) + string(width - 2, ' ');\n",
         QNX_IF

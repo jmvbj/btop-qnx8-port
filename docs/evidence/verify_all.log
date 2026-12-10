@@ -1,4 +1,4 @@
-verify_all 2026-12-10T12:25:18Z  repo=?
+verify_all 2026-12-10T13:23:23Z  repo=?
 
 ===== 1 补丁宏保护检查 =====
 [OK] 0001-qnx-fix-build-with-sdp800-gcc12.patch
@@ -12,16 +12,13 @@ verify_all 2026-12-10T12:25:18Z  repo=?
 [PASS] build_qnx
 [PASS] build_demo
 [PASS] 产物为 QNX x86_64 ELF
-32a1a19b427b25064520ea96fe00688529910082509c36e5344a522041b3b4c3  /home/xie/btop-qnx8-port/dist/btop
+e39935e8fd65e30aa8b72113e8e404ce732e4163f81b9da76a6afa677af81f76  /home/xie/btop-qnx8-port/dist/btop
 
 ===== 3 QEMU =====
-[INFO] 启动 QEMU: smp=4 mem=2048M accel=-enable-kvm -cpu host
-[INFO] 等待 SSH 就绪（最长 300s）...
-[OK] SSH 就绪，用时 8s
-[PASS] QEMU 启动
+[PASS] QEMU 已在运行
 QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-CPU:X86_64 Release:8.0.0  FreeMem:1866MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
-Processes: 23, Threads: 142
+CPU:X86_64 Release:8.0.0  FreeMem:1849MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
+Processes: 25, Threads: 154
 
 ===== 4 部署演示靶子 =====
 [PASS] deploy_demo
@@ -37,10 +34,13 @@ Processes: 23, Threads: 142
 ===== 6 断言截图内容 =====
 [PASS] T 视图：绑核、策略、阻塞状态
 [PASS] 详情框：IPC 阻塞目标与运行时长
-[PASS] 服务端：RECEIVE 与通道
+[PASS] 服务端：RECEIVE 与通道队列
 [PASS] C 视图：按核分组
 [PASS] --rt-safe：徽章与线程优先级
 [PASS] 磁盘面板含 /dev/shmem
+[PASS] final_threads_mc_burner 无越界绘制
+[PASS] final_cores 无越界绘制
+[PASS] final_threads_ipc_server 无越界绘制
 
 ===== 结果 =====
 [ALL PASS]

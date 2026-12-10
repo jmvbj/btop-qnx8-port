@@ -85,6 +85,7 @@ namespace QnxExt {
 
 	//? Detail box helpers
 	auto main_prio(size_t pid) -> std::string;
+	//? Colored line of exactly `width` visible columns; segments that don't fit are dropped whole
 	auto detail_line(size_t pid, const std::vector<Proc::proc_info>& plist, int width) -> std::string;
 
 	//? --rt-safe: run btop below the default user priority (10) so it never preempts real-time threads.
@@ -97,6 +98,10 @@ namespace QnxExt {
 	extern std::atomic<int> view;
 	void toggle_view(View v);
 	auto draw_view(const std::vector<Proc::proc_info>& plist, int x, int y, int width, int height) -> std::string;
+
+	//? "Threads" / "Cores" buttons on the proc box border, right-aligned to end at max_col.
+	//? Returns an empty string (and removes the mouse mappings) when they don't fit after min_col.
+	auto view_buttons(int row, int min_col, int max_col) -> std::string;
 }
 
 #endif // __QNX__

@@ -27,7 +27,10 @@ tab-size = 4
 #include <sched.h>
 
 #include <algorithm>
+#include <bit>
+#include <cctype>
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <unordered_set>
@@ -36,6 +39,7 @@ tab-size = 4
 
 #include "../btop_config.hpp"
 #include "../btop_draw.hpp"
+#include "../btop_input.hpp"
 #include "../btop_theme.hpp"
 #include "../btop_tools.hpp"
 #include "btop_qnx_ext.hpp"
@@ -120,11 +124,48 @@ namespace QnxExt {
 			return state == STATE_SEND or state == STATE_REPLY;
 		}
 
-		auto state_color(uint8_t state) -> const string& {
-			if (state == STATE_RUNNING) return Theme::c("proc_misc");
-			if (is_ipc_blocked(state)) return Theme::c("hi_fg");
-			if (state == STATE_READY) return Theme::c("title");
-			return Theme::c("main_fg");
+		//? Colors come from the active theme's gradients, so the views follow theme changes:
+		//? running = proc_misc, ready = cpu, IPC wait = download, sync wait = cached, sleeping = inactive
+		auto state_color(uint8_t state) -> string {
+			switch (state) {
+				case STATE_RUNNING: return Theme::c("proc_misc");
+				case STATE_READY: return Theme::g("cpu").at(60);
+				case STATE_SEND:
+				case STATE_REPLY: return Theme::g("download").at(100);
+				case STATE_RECEIVE: return Theme::g("download").at(45);
+				case STATE_MUTEX:
+				case STATE_CONDVAR:
+				case STATE_SEM:
+				case STATE_JOIN:
+				case STATE_RWLOCK_READ:
+				case STATE_RWLOCK_WRITE:
+				case STATE_BARRIER: return Theme::g("cached").at(100);
+				case STATE_DEAD:
+				case STATE_STOPPED: return Theme::g("temp").at(100);
+				default: return Theme::c("inactive_fg");
+			}
+		}
+
+		auto policy_color(uint8_t policy) -> string {
+			switch (policy) {
+				case SCHED_FIFO: return Theme::g("temp").at(60);
+				case SCHED_SPORADIC: return Theme::g("available").at(100);
+				default: return Theme::c("main_fg");
+			}
+		}
+
+		//? Short lower-case state names for the summary in the detail box
+		auto state_short(uint8_t state) -> string {
+			switch (state) {
+				case STATE_RUNNING: return "run";
+				case STATE_READY: return "ready";
+				case STATE_NANOSLEEP: return "sleep";
+				default: {
+					string s = state_name(state);
+					std::ranges::transform(s, s.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+					return s;
+				}
+			}
 		}
 
 		auto blocked_time(uint64_t ns) -> string {
@@ -290,7 +331,7 @@ namespace QnxExt {
 			case STATE_REPLY: {
 				if (t.blocked_pid > 0) {
 					const string name = pid_name(static_cast<size_t>(t.blocked_pid), plist);
-					s = "-> " + (name.empty() ? string("pid") : name) + '(' + std::to_string(t.blocked_pid) + ") ch" + std::to_string(t.blocked_chid);
+					s = "→ " + (name.empty() ? string("pid") : name) + '(' + std::to_string(t.blocked_pid) + ") ch" + std::to_string(t.blocked_chid);
 				}
 				break;
 			}
@@ -318,32 +359,94 @@ namespace QnxExt {
 		return prio_string(ext->threads.front());
 	}
 
+	namespace {
+		//? A run of text with one color; the visible width is tracked separately from escape codes
+		struct seg_builder {
+			string out;
+			int used = 0;
+			int width;
+			explicit seg_builder(int w) : width(w) {}
+
+			//? Append one segment if it fits completely, with a divider before it when not first
+			auto add(const vector<std::pair<string, string>>& parts) -> bool {
+				int len = 0;
+				for (const auto& p : parts) len += static_cast<int>(ulen(p.second));
+				const int sep = used > 0 ? 3 : 0;
+				if (used + sep + len > width) return false;
+				if (sep) out += Theme::c("div_line") + " │ ";
+				for (const auto& [color, text] : parts) out += color + text;
+				used += sep + len;
+				return true;
+			}
+
+			auto finish() -> string {
+				return out + string(static_cast<size_t>(std::max(0, width - used)), ' ') + Fx::reset;
+			}
+		};
+
+		//? Colored text that never exceeds `width` visible columns: pieces that don't fit are skipped
+		//? whole, so a line can never wrap into a neighbouring box
+		struct line_builder {
+			string out;
+			int used = 0;
+			int width;
+			bool full = false;
+			explicit line_builder(int w) : width(w) {}
+
+			auto put(const string& color, const string& text) -> line_builder& {
+				const int len = static_cast<int>(ulen(text));
+				if (full or used + len > width) { full = true; return *this; }
+				out += color + text;
+				used += len;
+				return *this;
+			}
+		};
+	}
+
 	auto detail_line(size_t pid, const vector<Proc::proc_info>& plist, int width) -> string {
 		const auto* ext = get(pid);
-		if (ext == nullptr or ext->threads.empty() or width < 10) return {};
+		if (ext == nullptr or ext->threads.empty() or width < 10) return string(static_cast<size_t>(std::max(0, width)), ' ');
 		const auto& t = ext->threads.front();
+		const string label = Theme::c("inactive_fg");
+		const string value = Theme::c("main_fg");
+		seg_builder b(width);
 
-		string line = "T" + std::to_string(t.tid) + ' ' + state_name(t.state);
-		if (const string b = blocked_string(t, plist); not b.empty()) line += ' ' + b;
-		line += " | cpu " + std::to_string(t.last_cpu) + " mask " + runmask_string(t);
-
+		//? 1. main thread state and what it is waiting for (always shown)
+		const string blk = blocked_string(t, plist);
+		b.add({{Theme::c("title") + Fx::b, "QNX "}, {Fx::ub + state_color(t.state) + Fx::b, state_name(t.state)},
+			{Fx::ub + state_color(t.state), blk.empty() ? "" : ' ' + blk}});
+		//? 2. priority and policy
+		b.add({{label, "prio "}, {policy_color(t.policy), prio_string(t)}});
+		//? 3. cpu placement
+		b.add({{label, "cpu "}, {value, std::to_string(t.last_cpu)}, {label, " mask "},
+			{single_core(t) ? Theme::g("cached").at(70) : value, runmask_string(t)}});
+		//? 4. channels and queue depths
 		if (ext->channels_known) {
 			unsigned snd = 0, rcv = 0, rep = 0;
 			for (const auto& c : ext->channels) { snd += c.send_q; rcv += c.receive_q; rep += c.reply_q; }
-			line += " | " + std::to_string(ext->channels.size()) + " chan";
-			if (not ext->channels.empty()) line += fmt::format(" (snd {} rcv {} rep {})", snd, rcv, rep);
+			vector<std::pair<string, string>> parts = {{label, "chan "}, {value, std::to_string(ext->channels.size())}};
+			if (snd + rcv + rep > 0)
+				parts.push_back({label, fmt::format(" snd {} rcv {} rep {}", snd, rcv, rep)});
+			b.add(parts);
 		}
-
+		//? 5. states of all threads, most frequent first
 		if (ext->threads.size() > 1) {
-			std::map<string, int> counts;
-			for (const auto& th : ext->threads) counts[state_name(th.state)]++;
-			vector<std::pair<string, int>> sorted(counts.begin(), counts.end());
+			std::map<uint8_t, int> counts;
+			for (const auto& th : ext->threads) counts[th.state]++;
+			vector<std::pair<uint8_t, int>> sorted(counts.begin(), counts.end());
 			std::ranges::stable_sort(sorted, [](const auto& a, const auto& b) { return a.second > b.second; });
-			line += " | ";
-			for (size_t i = 0; i < sorted.size(); i++)
-				line += (i ? " " : "") + std::to_string(sorted[i].second) + 'x' + sorted[i].first;
+			vector<std::pair<string, string>> parts;
+			for (size_t i = 0; i < sorted.size(); i++) {
+				parts.push_back({value, (i ? " " : "") + std::to_string(sorted[i].second)});
+				parts.push_back({state_color(sorted[i].first), ' ' + state_short(sorted[i].first)});
+			}
+			//? Drop the rarest states until it fits
+			while (not parts.empty() and not b.add(parts)) {
+				parts.pop_back();
+				parts.pop_back();
+			}
 		}
-		return uresize(line, static_cast<size_t>(width));
+		return b.finish();
 	}
 
 	//* ---------------------------------------------------------------- rt-safe
@@ -385,50 +488,88 @@ namespace QnxExt {
 	}
 
 	namespace {
+		auto cpu_text(double p) -> string {
+			return p >= 10.0 ? fmt::format("{:.0f}", p) : fmt::format("{:.1f}", p);
+		}
+
 		auto draw_threads(const vector<Proc::proc_info>& plist, int x, int y, int width, int height) -> string {
 			string out;
 			const int target = Config::getB("show_detailed") ? Config::getI("detailed_pid") : Proc::selected_pid;
-			const int rows = height - 3;
+			const int rows = height - 4;   // title + labels take two rows
 			const string target_name = target > 0 ? pid_name(static_cast<size_t>(target), plist) : string{};
-
-			out += clear_row(y + 1, x, width) + Theme::c("title") + Fx::b;
-			const int name_w = std::clamp(width / 6, 10, 18);
-			const int fixed = 6 + name_w + 1 + 10 + 8 + 4 + 6 + 7;
-			const int blk_w = std::max(0, width - 2 - fixed);
-			out += rjust("Tid:", 5) + ' ' + ljust("Name:", name_w) + ' ' + ljust("State:", 10) + rjust("Prio:", 7) + ' '
-				+ rjust("CPU", 3) + ' ' + rjust("Mask", 5) + ' ' + rjust("Cpu%", 6) + ' '
-				+ ljust(fmt::format("Blocked on [threads of {} {}]", target > 0 ? std::to_string(target) : "-", target_name), blk_w, true) + Fx::ub;
-
 			const auto* ext = target > 0 ? get(static_cast<size_t>(target)) : nullptr;
+
+			//? Title row
+			{
+				line_builder t(width - 2);
+				t.put(Theme::c("title") + Fx::b, "Threads").put(Fx::ub, "");
+				if (ext != nullptr)
+					t.put(Theme::c("main_fg") + Fx::b, "  " + target_name).put(Fx::ub, "")
+						.put(Theme::c("inactive_fg"), ' ' + std::to_string(target));
+				t.put(Theme::c("inactive_fg"), "  ·  ").put(Theme::c("hi_fg") + Fx::b, "T").put(Fx::ub + Theme::c("inactive_fg"), " back");
+				if (ext != nullptr) {
+					const size_t n = ext->threads.size();
+					t.put(Theme::c("inactive_fg"), fmt::format("  ·  {} thread{}", n, n == 1 ? "" : "s"));
+					//? Channels owned by the process with their queue depths: who is waiting on this server
+					if (ext->channels_known and not ext->channels.empty()) {
+						t.put(Theme::c("inactive_fg"), "  · ");
+						for (const auto& c : ext->channels) {
+							string q;
+							if (c.send_q) q += fmt::format(" snd {}", c.send_q);
+							if (c.receive_q) q += fmt::format(" rcv {}", c.receive_q);
+							if (c.reply_q) q += fmt::format(" rep {}", c.reply_q);
+							if (c.pulse_q) q += fmt::format(" pulse {}", c.pulse_q);
+							t.put(Theme::g("download").at(45), " ch" + std::to_string(c.chid));
+							if (not q.empty()) t.put(Theme::g("download").at(100), q);
+							t.put("", " ");
+						}
+					}
+				}
+				out += clear_row(y + 1, x, width) + t.out + Fx::reset;
+			}
+
+			//? Column labels
+			const int name_w = std::clamp(width / 6, 10, 18);
+			constexpr int bar_w = 8;
+			const int fixed = 6 + name_w + 1 + 10 + 7 + 4 + 6 + 1 + bar_w + 5 + 2;
+			const int blk_w = std::max(0, width - 2 - fixed);
+			out += clear_row(y + 2, x, width) + Theme::c("title") + Fx::b
+				+ rjust("Tid", 5) + ' ' + ljust("Name", name_w) + ' ' + ljust("State", 10) + rjust("Prio", 7)
+				+ rjust("CPU", 4) + rjust("Mask", 6) + ' ' + ljust("Cpu%", bar_w + 5) + "  "
+				+ ljust("Waiting for", blk_w) + Fx::ub;
+
 			int row = 0;
 			if (ext == nullptr) {
-				out += clear_row(y + 2, x, width) + Theme::c("inactive_fg")
-					+ "Select a process (arrows) or open it with Enter, then press T. Press T again to return.";
+				out += clear_row(y + 3, x, width) + Theme::c("inactive_fg")
+					+ uresize("Select a process with the arrow keys (or open it with Enter), then press T.", static_cast<size_t>(width - 2));
 				row = 1;
 			}
 			else {
+				static Draw::Meter bar;
+				static int bar_width = 0;
+				if (bar_width != bar_w) { bar = Draw::Meter{bar_w, "cpu"}; bar_width = bar_w; }
+				const bool overflow = ext->threads.size() > static_cast<size_t>(rows);
 				for (const auto& t : ext->threads) {
-					if (row >= rows - (ext->threads.size() > static_cast<size_t>(rows) ? 1 : 0)) break;
-					const bool fifo = t.policy == SCHED_FIFO;
-					out += clear_row(y + 2 + row, x, width) + Fx::reset
-						+ Theme::c("main_fg") + rjust(std::to_string(t.tid), 5) + ' '
-						+ ljust(thread_label(t), name_w, true) + ' '
-						+ state_color(t.state) + ljust(state_name(t.state), 10)
-						+ (fifo ? Theme::c("hi_fg") : Theme::c("main_fg")) + rjust(prio_string(t), 7) + ' '
-						+ Theme::c("main_fg") + rjust(std::to_string(t.last_cpu), 3) + ' '
-						+ rjust(runmask_string(t), 5) + ' '
-						+ rjust(fmt::format("{:.1f}", t.cpu_p), 6) + ' '
-						+ (is_ipc_blocked(t.state) ? Theme::c("hi_fg") : Theme::c("main_fg"))
-						+ ljust(blocked_string(t, plist), blk_w, true);
+					if (row >= rows - (overflow ? 1 : 0)) break;
+					const string mask = runmask_string(t);
+					out += clear_row(y + 3 + row, x, width) + Fx::reset
+						+ Theme::c("inactive_fg") + rjust(std::to_string(t.tid), 5) + ' '
+						+ (t.name.empty() ? Theme::c("inactive_fg") : Theme::c("main_fg")) + ljust(thread_label(t), name_w, true) + ' '
+						+ state_color(t.state) + (t.state == STATE_RUNNING ? Fx::b : "") + ljust(state_name(t.state), 10) + Fx::ub
+						+ policy_color(t.policy) + rjust(prio_string(t), 7)
+						+ Theme::c("main_fg") + rjust(std::to_string(t.last_cpu), 4)
+						+ (mask == "all" ? Theme::c("inactive_fg") : Theme::g("cached").at(70)) + rjust(mask, 6) + ' '
+						+ bar(static_cast<int>(std::round(t.cpu_p))) + Theme::c("main_fg") + rjust(cpu_text(t.cpu_p), 5) + "  "
+						+ state_color(t.state) + ljust(blocked_string(t, plist), blk_w, true);
 					row++;
 				}
-				if (ext->threads.size() > static_cast<size_t>(row)) {
-					out += clear_row(y + 2 + row, x, width) + Theme::c("inactive_fg")
-						+ fmt::format("... {} more threads", ext->threads.size() - static_cast<size_t>(row));
+				if (overflow) {
+					out += clear_row(y + 3 + row, x, width) + Theme::c("inactive_fg")
+						+ fmt::format("… {} more threads", ext->threads.size() - static_cast<size_t>(row));
 					row++;
 				}
 			}
-			for (; row < rows; row++) out += clear_row(y + 2 + row, x, width);
+			for (; row < rows; row++) out += clear_row(y + 3 + row, x, width);
 			return out + Fx::reset;
 		}
 
@@ -441,57 +582,131 @@ namespace QnxExt {
 			string out;
 			const int ncpu = std::max<long>(1, Shared::coreCount);
 			const int rows = height - 3;
-			const int lines_per_core = std::max(1, rows / ncpu);
+			const int inner = width - 2;
 
-			out += clear_row(y + 1, x, width) + Theme::c("title") + Fx::b
-				+ ljust("Core  Load  Threads grouped by the CPU they last ran on (cpu% prio; * pinned here, ~ may migrate)  [C: back]", width - 2, true) + Fx::ub;
+			//? Title row with legend; the back hint goes first so it survives on narrow boxes
+			{
+				line_builder t(inner);
+				t.put(Theme::c("title") + Fx::b, "Cores").put(Fx::ub + Theme::c("inactive_fg"), "  ·  ")
+					.put(Theme::c("hi_fg") + Fx::b, "C").put(Fx::ub + Theme::c("inactive_fg"), " back  ·  ")
+					.put(Theme::g("cached").at(70), "*").put(Theme::c("inactive_fg"), " pinned  ")
+					.put(Theme::c("main_fg"), "~").put(Theme::c("inactive_fg"), " may migrate  ·  ")
+					.put(Theme::c("inactive_fg"), "threads grouped by the CPU they last ran on");
+				out += clear_row(y + 1, x, width) + t.out + Fx::reset;
+			}
 
-			//? Group every known thread by the CPU it last ran on
+			//? Group threads by last cpu; collect pinned threads and IPC statistics on the way
 			vector<vector<core_item>> per_core(static_cast<size_t>(ncpu));
+			vector<core_item> pinned;
+			int ipc_blocked = 0, receiving = 0, total_threads = 0;
 			for (const auto& [pid, ext] : procs) {
 				for (const auto& t : ext.threads) {
+					total_threads++;
+					if (is_ipc_blocked(t.state)) ipc_blocked++;
+					if (t.state == STATE_RECEIVE) receiving++;
+					if (single_core(t)) pinned.push_back({&t, pid});
 					if (t.last_cpu >= ncpu) continue;
 					if (t.cpu_p < 0.5 and t.state != STATE_RUNNING) continue;
 					per_core[t.last_cpu].push_back({&t, pid});
 				}
 			}
 
+			static Draw::Meter meter;
+			static int meter_w = 0;
+			const int mw = std::clamp(inner / 8, 8, 16);
+			if (meter_w != mw) { meter = Draw::Meter{mw, "cpu"}; meter_w = mw; }
+			const int head_w = 4 + mw + 6;
+			const int item_w = std::max(10, inner - head_w);
+
+			auto item_text = [&](const core_item& it, int core) -> std::pair<string, int> {
+				const bool here = single_core(*it.t) and it.t->runmask == (1u << core);
+				const string pname = pid_name(it.pid, plist);
+				const string name = thread_label(*it.t);
+				const string proc = '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
+				const string cpu = ' ' + cpu_text(it.t->cpu_p) + '%';
+				const string prio = ' ' + prio_string(*it.t);
+				const string mark = here ? "*" : (single_core(*it.t) ? "" : "~");
+				const int len = static_cast<int>(ulen(name) + ulen(proc) + ulen(cpu) + ulen(prio) + ulen(mark)) + 3;
+				string s = (it.t->state == STATE_RUNNING ? Theme::c("proc_misc") + Fx::b : Theme::c("main_fg")) + name + Fx::ub
+					+ Theme::c("inactive_fg") + proc
+					+ Theme::g("cpu").at(std::clamp(static_cast<int>(it.t->cpu_p), 0, 100)) + cpu
+					+ policy_color(it.t->policy) + prio
+					+ (here ? Theme::g("cached").at(70) : Theme::c("main_fg")) + mark + "   ";
+				return {s, len};
+			};
+
 			int row = 0;
-			for (int c = 0; c < ncpu and row < rows; c++) {
+			auto line = [&](const string& s) { if (row < rows) out += clear_row(y + 2 + row, x, width) + s; row++; };
+
+			//? One line per core (more if it has many busy threads and there is room)
+			const int spare_lines = std::max(0, rows - ncpu - 5);
+			int extra_used = 0;
+			for (int c = 0; c < ncpu; c++) {
 				auto& items = per_core[static_cast<size_t>(c)];
 				std::ranges::sort(items, [](const auto& a, const auto& b) { return a.t->cpu_p > b.t->cpu_p; });
-				long long load = -1;
+				long long load = 0;
 				if (static_cast<size_t>(c) < Cpu::current_cpu.core_percent.size() and not Cpu::current_cpu.core_percent[c].empty())
 					load = Cpu::current_cpu.core_percent[c].back();
-
-				const string head = rjust("C" + std::to_string(c), 4) + ' ' + rjust(load >= 0 ? std::to_string(load) + "%" : "-", 4) + "  ";
-				const int item_w = std::max(10, width - 2 - 11);
+				string head = Theme::c("title") + Fx::b + ljust("C" + std::to_string(c), 4) + Fx::ub
+					+ meter(static_cast<int>(load)) + Theme::g("cpu").at(std::clamp(static_cast<int>(load), 0, 100))
+					+ rjust(std::to_string(load) + "%", 5) + ' ';
 				size_t idx = 0;
-				for (int l = 0; l < lines_per_core and row < rows; l++, row++) {
-					out += clear_row(y + 2 + row, x, width) + Fx::reset
-						+ (l == 0 ? Theme::c("title") + Fx::b + head + Fx::ub : string(11, ' '));
-					string line;
+				bool first = true;
+				do {
+					string s = first ? head : string(static_cast<size_t>(head_w), ' ');
 					int used = 0;
-					if (items.empty() and l == 0) {
-						out += Theme::c("inactive_fg") + "no thread above 0.5%";
-						continue;
-					}
+					if (items.empty())
+						s += Theme::c("inactive_fg") + "no thread above 0.5%";
 					while (idx < items.size()) {
-						const auto& it = items[idx];
-						const bool pinned = it.t->runmask_known and it.t->runmask == (1u << c);
-						const string pname = pid_name(it.pid, plist);
-						string item = thread_label(*it.t) + '[' + (pname.empty() ? std::to_string(it.pid) : pname) + "] "
-							+ fmt::format("{:.0f}%", it.t->cpu_p) + ' ' + prio_string(*it.t) + (pinned ? "*" : (single_core(*it.t) ? "" : "~")) + "  ";
-						const int len = static_cast<int>(ulen(item));
+						auto [txt, len] = item_text(items[idx], c);
 						if (used + len > item_w and used > 0) break;
-						const string& color = it.t->state == STATE_RUNNING ? Theme::c("proc_misc") : Theme::c("main_fg");
-						line += color + uresize(item, static_cast<size_t>(item_w - used));
+						s += txt;
 						used += len;
 						idx++;
 					}
-					out += line;
-				}
+					line(s);
+					if (not first) extra_used++;
+					first = false;
+				} while (idx < items.size() and extra_used < spare_lines);
 			}
+
+			//? Pinned threads: the affinity configuration of the system at a glance
+			line("");
+			{
+				line_builder t(inner);
+				t.put(Theme::c("title") + Fx::b, "Pinned threads").put(Fx::ub + Theme::c("inactive_fg"),
+					fmt::format("  ({} of {} threads have a single-CPU runmask)", pinned.size(), total_threads));
+				line(t.out);
+			}
+			std::ranges::sort(pinned, [](const auto& a, const auto& b) { return a.t->runmask < b.t->runmask; });
+			{
+				string s;
+				int used = 0;
+				for (const auto& it : pinned) {
+					const int cpu = std::countr_zero(it.t->runmask);
+					const string pname = pid_name(it.pid, plist);
+					const string txt = "C" + std::to_string(cpu) + " ← " + thread_label(*it.t) + '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
+					const int len = static_cast<int>(ulen(txt)) + 3;
+					if (used + len > inner) { line(s); s.clear(); used = 0; }
+					s += Theme::g("cached").at(70) + "C" + std::to_string(cpu) + Theme::c("inactive_fg") + " ← "
+						+ Theme::c("main_fg") + thread_label(*it.t) + Theme::c("inactive_fg") + '[' + (pname.empty() ? std::to_string(it.pid) : pname) + "]   ";
+					used += len;
+				}
+				line(pinned.empty() ? Theme::c("inactive_fg") + "none" : s);
+			}
+
+			//? Microkernel message passing at a glance
+			{
+				line_builder t(inner);
+				t.put(Theme::c("title") + Fx::b, "IPC").put(Fx::ub, "  ")
+					.put(Theme::g("download").at(100), std::to_string(ipc_blocked))
+					.put(Theme::c("inactive_fg"), " threads blocked in SEND/REPLY")
+					.put(Theme::c("inactive_fg"), "  ·  ")
+					.put(Theme::g("download").at(45), std::to_string(receiving))
+					.put(Theme::c("inactive_fg"), " server threads waiting in RECEIVE");
+				line(t.out);
+			}
+
 			for (; row < rows; row++) out += clear_row(y + 2 + row, x, width);
 			return out + Fx::reset;
 		}
@@ -503,6 +718,26 @@ namespace QnxExt {
 			case View::Cores: return draw_cores(plist, x, y, width, height);
 			default: return {};
 		}
+	}
+
+	auto view_buttons(int row, int min_col, int max_col) -> string {
+		const int v = view.load();
+		constexpr int len = 9 + 7;   // "┐Threads┌" + "┐Cores┌"
+		const int start = max_col - len + 1;
+		if (start < min_col) {
+			Input::mouse_mappings.erase("T");
+			Input::mouse_mappings.erase("C");
+			return {};
+		}
+		const string& box = Theme::c("proc_box");
+		auto btn = [&](char key, const string& rest, bool active) {
+			return box + Symbols::title_left + (active ? Fx::b : "") + Theme::c("hi_fg") + key
+				+ Theme::c("title") + rest + Fx::ub + box + Symbols::title_right;
+		};
+		Input::mouse_mappings["T"] = {row, start + 1, 1, 7};
+		Input::mouse_mappings["C"] = {row, start + 10, 1, 5};
+		return Mv::to(row, start) + btn('T', "hreads", v == static_cast<int>(View::Threads))
+			+ btn('C', "ores", v == static_cast<int>(View::Cores));
 	}
 }
 
