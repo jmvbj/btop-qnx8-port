@@ -1,0 +1,68 @@
+== uname ==
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+== pidin info ==
+CPU:X86_64 Release:8.0.0  FreeMem:1862MB/2047MB BootTime:Dec 10 11:18:05 UTC 2026
+Processes: 21, Threads: 143
+Processor1: 590510 Intel 686 F6M154S3 2496MHz FPU 
+Processor2: 590510 Intel 686 F6M154S3 2496MHz FPU 
+Processor3: 590510 Intel 686 F6M154S3 2496MHz FPU 
+Processor4: 590510 Intel 686 F6M154S3 2496MHz FPU 
+== 进程数 ==
+24
+== PID 1 (procnto) 的线程: tid 优先级 状态 CPU ==
+     pid  tid thread name          STATE          
+       1    1 idle_cpu_0           READY          
+	Runmask     : 0x00000001
+	Inherit Mask: 0x0000000f
+       1    2 idle_cpu_1           RUNNING        
+	Runmask     : 0x00000002
+	Inherit Mask: 0x0000000f
+       1    3 idle_cpu_2           READY          
+	Runmask     : 0x00000004
+	Inherit Mask: 0x0000000f
+       1    4 idle_cpu_3           RUNNING        
+	Runmask     : 0x00000008
+== 磁盘 ==
+ifs                          10M       10M         0     100%  /               
+/dev/hd0t179                515M       26M      489M       5%  /data/          
+/dev/hd0t178                312M       64M      248M      21%  /system/        
+/dev/hd0t177                 10M       10M       32K     100%  /boot/          
+/dev/hd0                    838M      838M         0     100%                  
+/dev/shmem                     0         0         0     100%  (/dev/shmem)    
+== /dev/shmem ==
+total 0
+dr-xr-xr-x  2 root root 0 2026-12-10 11:18 pci
+dr-xr-xr-x  2 root root 0 2026-12-10 11:18 slogger2
+== 网络 ==
+vtnet0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500
+	options=880028<VLAN_MTU,JUMBO_MTU,LINKSTATE,HWSTATS>
+	ether 52:54:00:12:34:56
+	inet6 fe80::5054:ff:fe12:3456%vtnet0 prefixlen 64 scopeid 0x5
+	inet 10.0.2.15 netmask 0xff000000 broadcast 10.255.255.255
+	media: Ethernet autoselect (10Gbase-T <full-duplex>)
+	status: active
+	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
+== 资源管理器示例（pidin -f aN）==
+     pid name               
+       1 procnto-smp-instr  
+   16387 slogger2           
+   28676 pci-server         
+   49157 devc-ser8250       
+   57351 ksh                
+   61446 fsevmgr            
+   65544 devb-eide          
+  131081 random             
+  143370 pipe               
+  155659 devc-pty           
+  159756 dumper             
+  163853 io-sock            
+  270353 sshd               
+  274448 qconn              
+  278546 mqueue             
+  303124 io-usb-otg         
+  663554 sshd-session       
+  675854 sshd-session       
+  675855 sh                 
+  679955 sh                 
+  774165 pidin              
+  774167 head               

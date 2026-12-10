@@ -1,0 +1,6 @@
+# 构建工作区（上游源码在构建时按固定提交克隆，不入库）
+build_work/
+build_work_ref/
+dist/
+# 早期失败尝试遗留的输出，已被 baseline_tty_raw.txt 取代
+docs/evidence/baseline_tty_tail.txt

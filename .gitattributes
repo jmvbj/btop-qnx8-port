@@ -1,0 +1,11 @@
+# 脚本与补丁必须保持 LF，否则在 Linux 上执行或 git apply 会失败
+* text=auto eol=lf
+*.sh text eol=lf
+*.patch text eol=lf
+*.py text eol=lf
+*.cpp text eol=lf
+*.hpp text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+# 终端原始输出含转义序列，按二进制对待，避免被改写
+docs/evidence/*_tty_raw.txt binary
