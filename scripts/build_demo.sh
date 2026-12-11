@@ -14,4 +14,7 @@ for role in server:ipc_server client:ipc_client burner:mc_burner; do
   qcc "${CFLAGS[@]}" -D"$def" -o "$OUT/$name" "$SRC"
   echo "[OK] $name"
 done
+# 开销测量辅助工具
+qcc "${CFLAGS[@]}" -o "$OUT/perfsnap" "$REPO_ROOT/demo/perfsnap.c"
+echo "[OK] perfsnap"
 file "$OUT"/* | cut -c1-120

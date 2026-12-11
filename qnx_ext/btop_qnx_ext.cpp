@@ -559,15 +559,29 @@ namespace QnxExt {
 				out += clear_row(y + 1, x, width) + t.out + Fx::reset;
 			}
 
-			//? Column labels
-			const int name_w = std::clamp(width / 6, 10, 18);
+			//? Column layout: on narrow boxes columns are dropped by importance so a row never
+			//? exceeds the box (cpu meter, then a shorter name, then mask, last cpu, cpu%)
 			constexpr int bar_w = 8;
-			const int fixed = 6 + name_w + 1 + 10 + 7 + 4 + 6 + 1 + bar_w + 5 + 2;
-			const int blk_w = std::max(0, width - 2 - fixed);
+			constexpr int min_wait = 12;
+			const int avail = width - 2;
+			int name_w = std::clamp(width / 6, 10, 18);
+			bool show_bar = true, show_mask = true, show_cpu = true, show_pct = true;
+			auto fixed_w = [&] {
+				return 6 + name_w + 1 + 10 + 7 + (show_cpu ? 4 : 0) + (show_mask ? 6 : 0)
+					+ (show_bar ? 1 + bar_w : 0) + (show_pct ? 5 : 0) + 2;
+			};
+			if (fixed_w() + min_wait > avail) show_bar = false;
+			if (fixed_w() + min_wait > avail) name_w = std::max(8, name_w - 4);
+			if (fixed_w() + min_wait > avail) show_mask = false;
+			if (fixed_w() + min_wait > avail) show_cpu = false;
+			if (fixed_w() + min_wait > avail) show_pct = false;
+			const int blk_w = std::max(0, avail - fixed_w());
+
 			out += clear_row(y + 2, x, width) + Theme::c("title") + Fx::b
 				+ rjust("Tid", 5) + ' ' + ljust("Name", name_w) + ' ' + ljust("State", 10) + rjust("Prio", 7)
-				+ rjust("CPU", 4) + rjust("Mask", 6) + ' ' + ljust("Cpu%", bar_w + 5) + "  "
-				+ ljust("Waiting for", blk_w) + Fx::ub;
+				+ (show_cpu ? rjust("CPU", 4) : "") + (show_mask ? rjust("Mask", 6) : "")
+				+ (show_bar ? ' ' + ljust("Cpu%", bar_w + (show_pct ? 5 : 0)) : (show_pct ? rjust("Cpu%", 5) : ""))
+				+ "  " + ljust("Waiting for", blk_w) + Fx::ub;
 
 			int row = 0;
 			if (ext == nullptr) {
@@ -607,11 +621,11 @@ namespace QnxExt {
 						+ col(t.name.empty() ? Theme::c("inactive_fg") : Theme::c("main_fg")) + ljust(thread_label(t), name_w, true) + ' '
 						+ col(state_color(t.state)) + ljust(state_name(t.state), 10)
 						+ col(policy_color(t.policy)) + rjust(prio_string(t), 7)
-						+ col(Theme::c("main_fg")) + rjust(std::to_string(t.last_cpu), 4)
-						+ col(mask == "all" ? Theme::c("inactive_fg") : Theme::g("cached").at(70)) + rjust(mask, 6) + ' '
-						+ bar(static_cast<int>(std::round(t.cpu_p))) + (selected ? Theme::c("selected_bg") : "")
-						+ col(Theme::c("main_fg")) + rjust(cpu_text(t.cpu_p), 5) + "  "
-						+ col(state_color(t.state)) + ljust(blocked_string(t, plist), blk_w, true) + Fx::reset;
+						+ (show_cpu ? col(Theme::c("main_fg")) + rjust(std::to_string(t.last_cpu), 4) : "")
+						+ (show_mask ? col(mask == "all" ? Theme::c("inactive_fg") : Theme::g("cached").at(70)) + rjust(mask, 6) : "")
+						+ (show_bar ? ' ' + bar(static_cast<int>(std::round(t.cpu_p))) + (selected ? Theme::c("selected_bg") : "") : "")
+						+ (show_pct ? col(Theme::c("main_fg")) + rjust(cpu_text(t.cpu_p), 5) : "") + "  "
+						+ col(state_color(t.state)) + ljust(blocked_string(t, plist), static_cast<size_t>(blk_w), true) + Fx::reset;
 				}
 
 				//? Scroll position on the right edge of the label row, like the process list counter
@@ -669,15 +683,21 @@ namespace QnxExt {
 			const int head_w = 4 + mw + 6;
 			const int item_w = std::max(10, inner - head_w);
 
-			auto item_text = [&](const core_item& it, int core) -> std::pair<string, int> {
+			//? One "name[proc] cpu% prio mark" item, shrunk to max_w columns if needed:
+			//? first the process name goes, then the thread name is shortened, then the priority
+			auto item_text = [&](const core_item& it, int core, int max_w) -> std::pair<string, int> {
 				const bool here = single_core(*it.t) and it.t->runmask == (1u << core);
 				const string pname = pid_name(it.pid, plist);
-				const string name = thread_label(*it.t);
-				const string proc = '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
+				string name = thread_label(*it.t);
+				string proc = '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
 				const string cpu = ' ' + cpu_text(it.t->cpu_p) + '%';
-				const string prio = ' ' + prio_string(*it.t);
+				string prio = ' ' + prio_string(*it.t);
 				const string mark = here ? "*" : (single_core(*it.t) ? "" : "~");
-				const int len = static_cast<int>(ulen(name) + ulen(proc) + ulen(cpu) + ulen(prio) + ulen(mark)) + 3;
+				auto total = [&] { return static_cast<int>(ulen(name) + ulen(proc) + ulen(cpu) + ulen(prio) + ulen(mark)) + 3; };
+				if (total() > max_w) proc.clear();
+				if (total() > max_w) name = uresize(name, static_cast<size_t>(std::max(3, static_cast<int>(ulen(name)) - (total() - max_w))));
+				if (total() > max_w) prio.clear();
+				const int len = total();
 				string s = (it.t->state == STATE_RUNNING ? Theme::c("proc_misc") + Fx::b : Theme::c("main_fg")) + name + Fx::ub
 					+ Theme::c("inactive_fg") + proc
 					+ Theme::g("cpu").at(std::clamp(static_cast<int>(it.t->cpu_p), 0, 100)) + cpu
@@ -707,9 +727,10 @@ namespace QnxExt {
 					string s = first ? head : string(static_cast<size_t>(head_w), ' ');
 					int used = 0;
 					if (items.empty())
-						s += Theme::c("inactive_fg") + "no thread above 0.5%";
+						s += Theme::c("inactive_fg") + uresize("no thread above 0.5%", static_cast<size_t>(item_w));
 					while (idx < items.size()) {
-						auto [txt, len] = item_text(items[idx], c);
+						//? The first item of a line is shrunk to fit; later items wrap to the next line
+						auto [txt, len] = item_text(items[idx], c, used == 0 ? item_w : 1 << 20);
 						if (used + len > item_w and used > 0) break;
 						s += txt;
 						used += len;
@@ -736,11 +757,17 @@ namespace QnxExt {
 				for (const auto& it : pinned) {
 					const int cpu = std::countr_zero(it.t->runmask);
 					const string pname = pid_name(it.pid, plist);
-					const string txt = "C" + std::to_string(cpu) + " ← " + thread_label(*it.t) + '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
-					const int len = static_cast<int>(ulen(txt)) + 3;
-					if (used + len > inner) { line(s); s.clear(); used = 0; }
+					const string head = "C" + std::to_string(cpu) + " ← ";
+					string name = thread_label(*it.t);
+					string proc = '[' + (pname.empty() ? std::to_string(it.pid) : pname) + ']';
+					auto len_of = [&] { return static_cast<int>(ulen(head) + ulen(name) + ulen(proc)) + 3; };
+					//? An entry wider than the whole line is shrunk: process name first, then thread name
+					if (len_of() > inner) proc.clear();
+					if (len_of() > inner) name = uresize(name, static_cast<size_t>(std::max(3, inner - static_cast<int>(ulen(head)) - 3)));
+					const int len = len_of();
+					if (used + len > inner and used > 0) { line(s); s.clear(); used = 0; }
 					s += Theme::g("cached").at(70) + "C" + std::to_string(cpu) + Theme::c("inactive_fg") + " ← "
-						+ Theme::c("main_fg") + thread_label(*it.t) + Theme::c("inactive_fg") + '[' + (pname.empty() ? std::to_string(it.pid) : pname) + "]   ";
+						+ Theme::c("main_fg") + name + Theme::c("inactive_fg") + proc + "   ";
 					used += len;
 				}
 				line(pinned.empty() ? Theme::c("inactive_fg") + "none" : s);

@@ -1,0 +1,3 @@
+btop version: [1m1.4.6+6aaf30b[0m
+Compiled with: ntox86_64-g++ (12.2.0)
+Configured with: make STATIC=

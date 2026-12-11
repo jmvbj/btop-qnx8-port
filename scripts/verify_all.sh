@@ -58,10 +58,15 @@ expect final_threads_ipc_server "服务端：RECEIVE 与通道队列" 'RECEIVE o
 expect final_cores "C 视图：按核分组" 'C0 .*burn_cpu0\[mc_burner\][^*]*\*' 'C1 .*burn_cpu1\[mc_burner\][^*]*20f\*'
 expect final_rtsafe "--rt-safe：徽章与线程优先级" 'QNX rt-safe 5r' 'SIGWAIT +5r'
 grep -q -E 'shmem' "$EVID/final_rtsafe_screen.txt" && ok "磁盘面板含 /dev/shmem" || bad "磁盘面板缺 /dev/shmem"
-# 视图文字不得溢出到相邻的 mem 面板：mem 面板标签必须保持原样
-for t in final_threads_mc_burner final_cores final_threads_ipc_server; do
-  if grep -q -E '^│ ?Used:|Used:' "$EVID/${t}_screen.txt" && ! grep -q -E 'back[a-z]*:' "$EVID/${t}_screen.txt"; then ok "$t 无越界绘制"
-  else bad "$t 疑似越界绘制（mem 面板文字被覆盖）"; fi
+# 截图/视频不得出现第三方商标（CPU 型号由 custom_cpu_name 替换为中性名称）
+if grep -l -i 'intel' "$EVID"/final_*_screen.txt >/dev/null 2>&1; then bad "截图中出现 Intel 字样"
+else grep -q 'QEMU x86_64' "$EVID/final_rtsafe_screen.txt" && ok "CPU 名称为中性的 QEMU x86_64" || bad "CPU 名称未替换"; fi
+# 越界绘制检查：每一行首尾都必须是框线字符（文字越过右边框会折行破坏下一行的左边框）
+for t in final_threads_mc_burner final_detail_ipc_client final_threads_ipc_server final_cores final_rtsafe; do
+  python3 "$REPO_ROOT/scripts/check_screen_borders.py" "$EVID/${t}_screen.txt" 160 >/dev/null && ok "$t 边框完整（160x45）" || bad "$t 越界绘制（160x45）"
+done
+for t in final_small_threads final_small_cores; do
+  python3 "$REPO_ROOT/scripts/check_screen_borders.py" "$EVID/${t}_screen.txt" 80 >/dev/null && ok "$t 边框完整（80x24）" || bad "$t 越界绘制（80x24）"
 done
 
 step "结果"

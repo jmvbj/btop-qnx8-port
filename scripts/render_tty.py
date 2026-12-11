@@ -21,10 +21,10 @@ def main() -> int:
         print(f"[ERROR] 读取失败: {e}", file=sys.stderr)
         return 1
 
-    # btop 退出时会切回主屏并清屏；截取最后一次退出备用屏（ESC[?1049l）之前的内容
-    cut = data.rfind(b"\x1b[?1049l")
-    if cut > 0:
-        data = data[:cut]
+    # 只保留 btop 运行期间的输出：截到测试脚本结束 btop 时 shell 打印的第一段文字之前
+    cuts = [i for i in (data.find(b"Terminated"), data.find(b"BTOP_EXIT"), data.rfind(b"\x1b[?1049l")) if i > 0]
+    if cuts:
+        data = data[:min(cuts)]
 
     screen = pyte.Screen(cols, rows)
     stream = pyte.ByteStream(screen)

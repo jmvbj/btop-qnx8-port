@@ -16,9 +16,15 @@
 3. 开两个标签页：
    - 标签 A（btop）：`ssh -i ~/.ssh/id_ed25519_qnx -p 2222 root@127.0.0.1`
    - 标签 B（宿主，用于展示构建）：`cd ~/btop-qnx8-port`
-4. 在标签 A 先启动一次 btop，让 CPU 曲线积累 2 分钟以上再开始录制：
+4. **去掉第三方商标**：btop 的 CPU 框默认显示 CPU 型号（含 "Intel"）。在标签 A 先执行一次：
+   ```sh
+   mkdir -p ~/.config/btop && echo 'custom_cpu_name = "QEMU x86_64"' > ~/.config/btop/btop.conf
+   ```
+   btop 退出时会把完整配置写回这个文件，`custom_cpu_name` 会保留。
+5. 在标签 A 先启动一次 btop，让 CPU 曲线积累 2 分钟以上再开始录制：
    `TERM=xterm-256color /data/btop --force-utf --rt-safe`
-5. 录屏工具：Windows 自带 Xbox Game Bar（`Win+Alt+R` 开始/停止），或 OBS。分辨率 1920×1080。
+   确认 CPU 框标题显示 `QEMU x86_64`，没有 "Intel" 字样。
+6. 录屏工具：Windows 自带 Xbox Game Bar（`Win+Alt+R` 开始/停止），或 OBS。分辨率 1920×1080。录屏范围只选终端窗口，避免任务栏、浏览器等其他软件标志入镜。
 
 ## 分镜
 

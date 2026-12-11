@@ -5,7 +5,8 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_sdp || exit 1
 INC="$QNX_TARGET/usr/include"
-OUT="${OUT:-$REPO_ROOT/docs/header_probe_raw.txt}"
+# 输出含 QNX SDP 头文件原文摘录，属于 BlackBerry 专有内容，只写到本地临时目录，不要提交到仓库
+OUT="${OUT:-/tmp/header_probe_raw.txt}"
 : > "$OUT"
 
 sec() { echo -e "\n##### $1" >> "$OUT"; }

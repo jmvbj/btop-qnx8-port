@@ -1,7 +1,7 @@
 # QNX SDP 8.0 头文件核对记录（任务 1.4）
 
 环境：WSL2 Ubuntu 24.04，SDP 安装于 `/home/xie/qnx800`，`ntox86_64-g++ 12.2.0`（`QNX8.0.0-ra7e8d3cd…-1008`），`$QNX_TARGET/etc/qversion` = `8.0.0`。
-原始提取输出：`docs/header_probe_raw.txt`（由 `scripts/probe_headers.sh` 生成）。
+原始提取输出由 `scripts/probe_headers.sh` 生成到本地 `/tmp/header_probe_raw.txt`。它含 QNX SDP 头文件原文，属于 BlackBerry 专有内容，不提交到仓库；本文只记录字段名与用法。
 
 ## 1. 进程信息 `procfs_info` = `debug_process_t`（`sys/debug.h:166`）
 可用字段：`pid`、`parent`、`flags`、`uid`/`gid`/`euid`…、`num_chancons`、`num_fdcons`、`num_threads`、`num_timers`、`start_time`、`utime`、`stime`（ns）、`priority`（进程基础优先级，`_Uint8t`）、`crit_proc`、`private_mem`（MAP_PRIVATE 内存字节数）。

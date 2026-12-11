@@ -1,4 +1,4 @@
-verify_all 2026-12-10T13:49:16Z  repo=?
+verify_all 2026-12-10T15:14:00Z  repo=?
 
 ===== 1 补丁宏保护检查 =====
 [OK] 0001-qnx-fix-build-with-sdp800-gcc12.patch
@@ -13,7 +13,7 @@ verify_all 2026-12-10T13:49:16Z  repo=?
 [PASS] build_qnx
 [PASS] build_demo
 [PASS] 产物为 QNX x86_64 ELF
-062023856f26123efb5cb3758167341bc59a7406d9509619f93531e3b50c7a3e  /home/xie/btop-qnx8-port/dist/btop
+0a583f4d9a972bfc8dca6cf8e6753c3b7706bd1f422cecf0fb189fe6ae34d24f  /home/xie/btop-qnx8-port/dist/btop
 
 ===== 3 QEMU =====
 [PASS] QEMU 已在运行
@@ -30,6 +30,8 @@ Processes: 25, Threads: 154
 [OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
 [OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 10s 未崩溃
 [OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
+[OK] 冒烟测试通过：btop 在 80x24 TTY 中运行 14s 未崩溃
+[OK] 冒烟测试通过：btop 在 80x24 TTY 中运行 14s 未崩溃
 [PASS] 5 个场景均运行未崩溃
 
 ===== 6 断言截图内容 =====
@@ -39,9 +41,14 @@ Processes: 25, Threads: 154
 [PASS] C 视图：按核分组
 [PASS] --rt-safe：徽章与线程优先级
 [PASS] 磁盘面板含 /dev/shmem
-[PASS] final_threads_mc_burner 无越界绘制
-[PASS] final_cores 无越界绘制
-[PASS] final_threads_ipc_server 无越界绘制
+[PASS] CPU 名称为中性的 QEMU x86_64
+[PASS] final_threads_mc_burner 边框完整（160x45）
+[PASS] final_detail_ipc_client 边框完整（160x45）
+[PASS] final_threads_ipc_server 边框完整（160x45）
+[PASS] final_cores 边框完整（160x45）
+[PASS] final_rtsafe 边框完整（160x45）
+[PASS] final_small_threads 边框完整（80x24）
+[PASS] final_small_cores 边框完整（80x24）
 
 ===== 结果 =====
 [ALL PASS]

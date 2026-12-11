@@ -29,8 +29,8 @@ git -C "$WORK" checkout -q -f --detach "$BASE_COMMIT"
 git -C "$WORK" clean -q -fd -e obj -e bin
 echo "[INFO] 基线: $BASE_REPO @ $(git -C "$WORK" rev-parse --short HEAD)"
 
-# 2) 复制新增源文件
-if [ -d "$REPO_ROOT/qnx_ext" ] && compgen -G "$REPO_ROOT/qnx_ext/*" >/dev/null; then
+# 2) 复制新增源文件（只应用到 0002 时为纯修复版基线，不编入 qnx_ext）
+if [[ ! "$PATCH_LIMIT" < "0003" ]] && [ -d "$REPO_ROOT/qnx_ext" ] && compgen -G "$REPO_ROOT/qnx_ext/*" >/dev/null; then
   cp "$REPO_ROOT"/qnx_ext/* "$WORK/src/qnx/"
   echo "[INFO] 已复制 qnx_ext/: $(ls "$REPO_ROOT/qnx_ext" | tr '\n' ' ')"
 fi

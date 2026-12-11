@@ -17,6 +17,16 @@ mkdir -p "$EVID"
 qnx_scp "$BIN" root@127.0.0.1:/data/btop || { echo "[ERROR] scp 失败" >&2; exit 1; }
 echo "[INFO] 已部署到 /data/btop"
 
+# 截图与视频不得出现第三方商标：用 btop 自带的 custom_cpu_name 把 CPU 型号显示为中性名称
+# （CPU_NAME= 留空则显示真实型号）
+CPU_NAME="${CPU_NAME-QEMU x86_64}"
+if [ -n "$CPU_NAME" ]; then
+  qnx_ssh "mkdir -p \$HOME/.config/btop && echo 'custom_cpu_name = \"$CPU_NAME\"' > \$HOME/.config/btop/btop.conf" \
+    || { echo "[ERROR] 写入目标机 btop.conf 失败" >&2; exit 1; }
+else
+  qnx_ssh "rm -f \$HOME/.config/btop/btop.conf"
+fi
+
 echo "== --version =="
 qnx_ssh "chmod +x /data/btop; /data/btop --version" 2>&1 | tee "$EVID/${TAG}_version.txt"
 [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "[ERROR] --version 失败" >&2; exit 1; }

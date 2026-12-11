@@ -1,0 +1,13 @@
+# btop CPU overhead on QNX 8.0 (QEMU/KVM, 4 vCPUs, demo load running, update_ms=2000)
+# 2026-12-10T15:04:14Z  warm-up 10s, measured over 60s, nanosecond CPU times via devctl (demo/perfsnap.c)
+# threads on the system: 153
+# btop%    = btop's own utime+stime, % of one CPU
+# procnto% = procnto non-idle threads (QNX handles /proc devctl there), % of one CPU, includes work caused by all processes
+# busy%    = all CPUs busy (from idle threads), % of one CPU; the demo load alone is about 180%
+variant                                     btop%  procnto%    busy%
+baseline (0001-0002), process list #1        0.40      4.86    182.4
+full (0001-0006), process list #1            0.41      4.78    182.4
+baseline (0001-0002), process list #2        0.37      4.58    181.6
+full (0001-0006), process list #2            0.42      4.81    182.2
+full, T view of io-sock (52 threads)         0.41      4.68    182.3
+full, C per-core view                        0.42      4.56    182.0

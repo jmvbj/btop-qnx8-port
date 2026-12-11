@@ -2,7 +2,7 @@
 
 QNX-specific runtime views for [btop](https://github.com/aristocratos/btop) on **QNX OS 8.0**:
 where every thread runs on a multicore system (last CPU, runmask, per-core thread map) and what
-it is waiting for in the microkernel (thread state, `SEND/REPLY -> server(pid) chN`, priority with
+it is waiting for in the microkernel (thread state, `SEND/REPLY → server(pid) chN`, priority with
 scheduling policy, channel queue depths).
 
 > QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
@@ -20,7 +20,7 @@ included. This is not a fork.
 
 | Path | Content |
 |---|---|
-| `patches/` | Five incremental patches against `qnx-ports/btop@6aaf30b` |
+| `patches/` | Six incremental patches against `qnx-ports/btop@6aaf30b` |
 | `qnx_ext/` | New QNX-only sources (`btop_qnx_ext.{hpp,cpp}`) copied into `src/qnx/` at build time |
 | `demo/` | Demo target programs: IPC server/clients and a multicore burner |
 | `scripts/` | Build, image, QEMU, deploy, scenario and verification scripts |
@@ -44,7 +44,7 @@ verifies this.
 
 | Key / option | Effect |
 |---|---|
-| `Enter` on a process | Detail box gets a QNX line: `T1 REPLY -> ipc_server(2703381) ch2 12m \| cpu 0 mask all \| 2 chan (snd 1 rcv 0 rep 1) \| 3xRUNNING ...`; `Prio:` shows `20f`, `10r`, `10o` |
+| `Enter` on a process | Detail box gets a QNX line: `QNX REPLY → ipc_server(3870741) ch2 3m │ prio 10r │ cpu 0 mask all │ chan 0 │ ...`; segments that do not fit are left out whole |
 | `T` or the `Threads` button | Thread view of the selected process: tid, name, state, prio+policy, last CPU, runmask, CPU% meter, what it waits for; title shows each channel's queues (`ch1 snd 1  ch2 rcv 1 rep 1`). Arrows / PgUp / PgDn / Home / End select and scroll |
 | `C` or the `Cores` button | Per-core view: load meter per core and the threads that last ran there (`*` pinned, `~` may migrate), all single-CPU-pinned threads of the system, and an IPC summary |
 | `--rt-safe` | Run btop at priority 5; badge `QNX rt-safe 5r` on the CPU box |
@@ -79,8 +79,10 @@ Text screenshots rendered from the real terminal output with `scripts/render_tty
 |---|---|
 | `docs/evidence/baseline_screen.txt` | Official port, built with patch 0001 only |
 | `docs/evidence/final_threads_mc_burner_screen.txt` | `T` view: pinned threads `0x1`/`0x2`, `20f`, `MUTEX`/`CONDVAR` with sync addresses |
-| `docs/evidence/final_detail_ipc_client_screen.txt` | Detail box: `SEND -> ipc_server(pid) ch1`, fixed `Elapsed` |
-| `docs/evidence/final_threads_ipc_server_screen.txt` | Server `RECEIVE on ch2`, 2 channels with queue depths |
+| `docs/evidence/final_detail_ipc_client_screen.txt` | Detail box: `SEND/REPLY → ipc_server(pid) chN`, fixed `Elapsed` |
+| `docs/evidence/final_threads_ipc_server_screen.txt` | Server `RECEIVE on ch2`, channel queues `ch1 snd 1  ch2 rcv 1 rep 1` |
+| `docs/evidence/final_small_*_screen.txt` | 80x24 terminal: thread and core views shrink instead of overflowing |
+| `docs/evidence/perf_overhead.txt` | CPU cost of btop with and without the QNX views |
 | `docs/evidence/final_cores_screen.txt` | `C` view |
 | `docs/evidence/final_rtsafe_screen.txt` | `--rt-safe`: both btop threads at `5r`, badge |
 | `docs/evidence/final_pidin_reference.txt` | `pidin` output for the same demo programs, for cross-checking |
@@ -122,6 +124,50 @@ Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/b
 - `DCMD_PROC_TIDSTATUS` returns the first thread with `tid >=` the requested one, which allows
   iterating all threads with one call per thread.
 
-## License
+## Performance
 
-Apache-2.0 (see `LICENSE`), the same license as btop and the official QNX port.
+`scripts/measure_overhead.sh` compares the official port with the two fixes (patches 0001–0002)
+against the full build, on the same VM with the demo load running (153 threads, 2000 ms refresh,
+60 s per run). CPU times are read in nanoseconds with `devctl()` (`demo/perfsnap.c`). On QNX the
+`/proc` requests are served by `procnto` threads and are not charged to the caller, so `procnto`'s
+non-idle time is measured as well.
+
+| % of one CPU | baseline, 2 runs | full, 2 runs |
+|---|---|---|
+| btop itself | 0.40, 0.37 | 0.41, 0.42 |
+| procnto non-idle threads (all processes) | 4.86, 4.58 | 4.78, 4.81 |
+| all CPUs busy | 182.4, 181.6 | 182.4, 182.2 |
+
+The difference is about +0.03 percentage points for btop itself and within run-to-run noise for
+`procnto`; the thread view of io-sock (52 threads) and the per-core view measure the same.
+Raw output: `docs/evidence/perf_overhead.txt`.
+
+## Known limitations
+
+- The per-core view groups threads by the CPU they **last** ran on; a migrating thread's CPU %
+  is attributed to that CPU, so per-core sums can exceed the core's load.
+- Runmasks are read for CPUs 0–31; at most 64 channels per process are shown.
+- Reading other processes' threads needs root and a target image built with
+  `--secure-procfs=no` (otherwise the views stay empty).
+- Tested on QNX 8.0 x86_64 in QEMU only; not on aarch64 or real hardware.
+
+## AI assistance
+
+Most of the code, scripts and documentation in this repository were written with an AI coding
+assistant (Kiro). The author reviewed the changes, built them with QNX SDP 8.0 and ran every
+feature on a QNX 8.0 target; the evidence is in `docs/evidence/`. Pull requests to
+`qnx-ports/btop` are marked `[AI generated]` as its CONTRIBUTING.md requires.
+
+## License and attribution
+
+- This repository: Apache-2.0 (see `LICENSE`), the same license as btop and the official QNX port.
+- [btop](https://github.com/aristocratos/btop) is Copyright 2021 Aristocratos, Apache-2.0.
+- The QNX port [`qnx-ports/btop`](https://github.com/qnx-ports/btop) is Copyright 2026 BlackBerry
+  Limited, Apache-2.0.
+- **Modified files:** the patches in `patches/` modify files of those two projects (`Makefile`,
+  `src/btop.cpp`, `src/btop_cli.{hpp,cpp}`, `src/btop_config.cpp`, `src/btop_draw.cpp`,
+  `src/btop_input.cpp`, `src/btop_menu.cpp`, `src/qnx/btop_collect.cpp`). Every patch states what
+  it changes; the upstream files are not redistributed here, they are fetched at build time.
+- QNX SDP 8.0 is proprietary software of BlackBerry Limited and is not included. You need your own
+  license (free for non-commercial use at <https://www.qnx.com/getqnx>).
+- QNX is a trademark of BlackBerry Limited.

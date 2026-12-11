@@ -4,3 +4,5 @@ build_work_ref/
 dist/
 # 早期失败尝试遗留的输出，已被 baseline_tty_raw.txt 取代
 docs/evidence/baseline_tty_tail.txt
+# QNX SDP 头文件原文摘录（专有内容，不入库）
+docs/header_probe_raw.txt

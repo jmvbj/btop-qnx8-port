@@ -245,10 +245,34 @@ from a priority-10 client it shows `10f`, and `real_priority` is 10 as well.
 ./scripts/verify_all.sh
 ```
 
-It checks the patches, builds btop and the demo, starts QEMU if needed, deploys, replays five
-key-driven scenarios in a real 160x45 terminal, renders the screen with `pyte`, and asserts on the
-content (for example `burn_cpu1 ... 20f 1 0x2`, `QNX REPLY → ipc_server(...) ch2`,
-`QNX rt-safe 5r`). Log: `docs/evidence/verify_all.log`.
+It checks the patches, builds btop and the demo, starts QEMU if needed, deploys, replays seven
+key-driven scenarios in real terminals (five at 160x45, two at 80x24), renders the screen with
+`pyte`, and asserts on the content (for example `burn_cpu1 ... 20f 1 0x2`,
+`QNX REPLY → ipc_server(...) ch2`, `QNX rt-safe 5r`). It also checks that every screen row starts
+and ends with a box-drawing character: if a view line overflows the box, the terminal wraps it
+and breaks the next row's border (`scripts/check_screen_borders.py`). This check found an overflow
+at 80 columns that the 160-column screenshots did not show. Log: `docs/evidence/verify_all.log`.
+
+## 9. Measure the cost honestly
+
+A monitor that reads every thread of every process must prove it is cheap. On QNX there is a
+catch: `/proc` is served by `procnto` threads, so the time spent answering btop's `devctl()` calls
+is **not** charged to btop. Measuring only btop's own `utime+stime` would hide most of the cost.
+
+`scripts/measure_overhead.sh` therefore takes nanosecond snapshots with a small helper
+(`demo/perfsnap.c`): btop's `utime+stime` from `DCMD_PROC_INFO`, and the `sutime` of procnto's
+idle threads (tid 1..ncpu) and of its other threads from `DCMD_PROC_TIDSTATUS`. It compares the
+official port with the two fixes against the full build under the same demo load. Result on our VM:
+btop itself 0.37–0.40 % of one CPU before, 0.41–0.42 % after; procnto and total busy time show no
+difference beyond run-to-run noise.
+
+> `pidin` prints long CPU times as `1h18m`; that is too coarse for this, hence the helper.
+
+## About this codelab
+
+The code and this text were written with an AI coding assistant; every step was run on a QNX 8.0
+target and the outputs quoted here are from those runs. btop is © Aristocratos and the QNX port is
+© BlackBerry Limited, both Apache-2.0; QNX SDP is proprietary and not included in this repository.
 
 ## Where to go next
 
