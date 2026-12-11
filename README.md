@@ -6,7 +6,9 @@ it is waiting for in the microkernel (thread state, `SEND/REPLY → server(pid) 
 scheduling policy, channel queue depths).
 
 > QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
-> Step-by-step tutorial: [CODELAB.md](CODELAB.md). Upstream contributions: [docs/pr/](docs/pr/).
+> Step-by-step tutorial: [CODELAB.md](CODELAB.md).
+> Upstream pull requests to `qnx-ports/btop`: [#7 SDP 8.0 build fix](https://github.com/qnx-ports/btop/pull/7),
+> [#8 state lookup / Elapsed / open() fixes](https://github.com/qnx-ports/btop/pull/8).
 
 ## Built on the official QNX port
 

@@ -1,4 +1,4 @@
-# PR-1（待用户确认后提交）
+# PR-1：已提交 https://github.com/qnx-ports/btop/pull/7 （2026-12-10，OPEN）
 
 - 目标仓库：`qnx-ports/btop`，base 分支 `qnx-1.4.6`
 - 来源分支：`jmvbj/qnx-ports-btop:qnx-fix-build-sdp800`（1 个提交 `8881fb4`）

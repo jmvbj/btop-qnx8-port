@@ -1,4 +1,4 @@
-# PR-2（待用户确认后提交）
+# PR-2：已提交 https://github.com/qnx-ports/btop/pull/8 （2026-12-10，OPEN）
 
 - 目标仓库：`qnx-ports/btop`，base 分支 `qnx-1.4.6`
 - 来源分支：`jmvbj/qnx-ports-btop:qnx-fix-proc-state-elapsed`（1 个提交 `a29df34`）
