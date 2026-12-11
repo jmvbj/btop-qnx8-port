@@ -68,8 +68,9 @@ int main(int argc, char **argv) {
 	}
 	close(fd);
 
-	printf("mono_ns=%llu proc_ns=%llu procnto_work_ns=%llu idle_ns=%llu\n",
+	printf("mono_ns=%llu proc_ns=%llu procnto_work_ns=%llu idle_ns=%llu private_mem=%llu threads=%u\n",
 		(unsigned long long)mono, (unsigned long long)(info.utime + info.stime),
-		(unsigned long long)work, (unsigned long long)idle);
+		(unsigned long long)work, (unsigned long long)idle,
+		(unsigned long long)info.private_mem, (unsigned)info.num_threads);
 	return 0;
 }
