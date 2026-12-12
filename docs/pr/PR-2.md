@@ -1,7 +1,7 @@
 # PR-2: submitted as https://github.com/qnx-ports/btop/pull/8 (2026-12-10, open)
 
 - Target: `qnx-ports/btop`, base branch `qnx-1.4.6`
-- Head: `jmvbj/qnx-ports-btop:qnx-fix-proc-state-elapsed` (one commit, `a29df34`)
+- Head: `jmvbj/qnx-ports-btop:qnx-fix-proc-state-elapsed` (one commit, `5e08f39`; commit message amended on 2026-12-12 at the maintainer's request to note that `STATE_SEND_NOTIFY` was found by code review)
 - Dependency: building with the current SDP needs PR-1 as well; the two PRs touch different files and can be merged independently
 - Title:
 
