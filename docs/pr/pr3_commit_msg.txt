@@ -1,0 +1,14 @@
+qnx: stop polling DCMD_PROC_ASINFO, it can fault procnto on QNX 8.0
+
+Proc::collect() calls devctl(DCMD_PROC_ASINFO) on every process at every
+refresh to fill the memory column with rss. On QNX 8.0 x86_64 this faults
+procnto itself (Shutdown ... S/C/F=11/1/11) when the call hits a process
+that is exiting, and the whole system stops.
+
+A minimal reproducer that walks /proc and calls DCMD_PROC_INFO plus
+DCMD_PROC_ASINFO while a thread forks short-lived children faults within
+5 s; the same program with DCMD_PROC_INFO only ran 900 s without a fault.
+
+Use procfs_info.private_mem from the DCMD_PROC_INFO call the loop already
+makes. This is private memory without shared libraries, so the values are
+smaller than rss, and it saves one devctl() per process per refresh.

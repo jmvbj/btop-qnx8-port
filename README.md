@@ -10,6 +10,31 @@ scheduling policy, channel queue depths).
 > Upstream pull requests to `qnx-ports/btop`: [#7 SDP 8.0 build fix](https://github.com/qnx-ports/btop/pull/7),
 > [#8 state lookup / Elapsed / open() fixes](https://github.com/qnx-ports/btop/pull/8).
 
+## The problem
+
+On QNX, almost everything is a separate process that talks to others by synchronous message
+passing: drivers, the network stack (`io-sock`), file systems, and the application's own services.
+When a real-time system misbehaves in the field (a control loop misses its deadline, a service
+stops answering, one core is saturated while others idle), the questions are QNX-specific:
+
+- **Which thread is blocked, and on whom?** A client in `REPLY` waits for a server; if that server
+  waits on another one, the whole chain stalls. Generic monitors only say "sleeping".
+- **Where do threads actually run?** On a multicore SoC, runmasks pin interrupt and control threads
+  to cores. A wrong mask, or an unpinned busy thread landing on the core of a critical loop, is a
+  classic cause of jitter.
+- **What priority and policy does each thread run at right now?** With priority inheritance, a
+  server's priority changes with its clients (we observed `FIFO 40` running as `10f`).
+
+Today the answers come from `pidin` snapshots, the IDE's System Profiler (needs a host
+connection and tracing), or custom tools. The people who need them most, engineers on an
+automotive ECU, an industrial controller or a medical device reached over SSH, often have neither
+an IDE connection nor time to script `pidin`.
+
+This project puts those answers into a familiar live terminal UI that runs on the target itself:
+one 1.7 MB binary, no host tools, works over SSH and at 80x24. It is designed to stay out of the
+way of the real-time workload: with `--rt-safe` it runs below the default user priority before it
+creates any thread, and its measured cost is about 0.4 % of one CPU at the default refresh.
+
 ## Built on the official QNX port
 
 The base port of btop to QNX is **not** ours. It is the official port by QNX / BlackBerry at
@@ -22,7 +47,7 @@ included. This is not a fork.
 
 | Path | Content |
 |---|---|
-| `patches/` | Six incremental patches against `qnx-ports/btop@6aaf30b` |
+| `patches/` | Seven incremental patches against `qnx-ports/btop@6aaf30b` |
 | `qnx_ext/` | New QNX-only sources (`btop_qnx_ext.{hpp,cpp}`) copied into `src/qnx/` at build time |
 | `demo/` | Demo target programs: IPC server/clients and a multicore burner |
 | `scripts/` | Build, image, QEMU, deploy, scenario and verification scripts |
@@ -38,6 +63,7 @@ included. This is not a fork.
 | `0004` | `/dev/shmem` shown first in the disks panel (from the kernel's `cache_shmem` counter; `statvfs()` reports 0 for it) |
 | `0005` | `--rt-safe`: btop lowers itself to priority 5 before creating its threads; the CPU box shows the priority read back from the kernel |
 | `0006` | btop names its own threads `btop_main` / `btop_runner`, so they are recognisable in `pidin` and in the thread view |
+| `0007` | **Stability fix**: stop calling `DCMD_PROC_ASINFO` for every process. On QNX 8.0 it faults `procnto` and stops the whole system when it hits an exiting process (found in our soak tests, reproduced in under 5 s, see [docs/procnto_asinfo_fault.md](docs/procnto_asinfo_fault.md)). The memory column uses `private_mem` instead |
 
 All changes to shared upstream files are inside `#if defined(__QNX__)`; `scripts/check_patches.py`
 verifies this.
@@ -59,6 +85,7 @@ verifies this.
 | Thread name, runmask | `devctl(DCMD_PROC_THREADCTL)` with `_NTO_TCTL_NAME` and `_NTO_TCTL_RUNMASK_GET_AND_SET_INHERIT` (zero masks: read only; verified with `pidin` that masks are unchanged) |
 | Channels and queue depths | `devctl(DCMD_PROC_CHANNELS)` |
 | Shared memory | `/proc/vm/stats` `cache_shmem` |
+| Process memory column | `devctl(DCMD_PROC_INFO)` `private_mem` (patch 0007; the official port used `DCMD_PROC_ASINFO` `rss`) |
 
 ## Screenshots
 
@@ -125,6 +152,10 @@ Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/b
   thread's priority, including the base value reported by procfs.
 - `DCMD_PROC_TIDSTATUS` returns the first thread with `tid >=` the requested one, which allows
   iterating all threads with one call per thread.
+- Calling `DCMD_PROC_ASINFO` on processes that are exiting faults `procnto` (`Shutdown[3]
+  S/C/F=11/1/11`) and stops the system. `demo/asinfo_stress.c` triggers it in under 5 s; the same
+  program with only `DCMD_PROC_INFO` ran 900 s without a fault. Details and logs:
+  [docs/procnto_asinfo_fault.md](docs/procnto_asinfo_fault.md).
 
 ## Performance
 
@@ -144,11 +175,21 @@ The difference is about +0.03 percentage points for btop itself and within run-t
 `procnto`; the thread view of io-sock (52 threads) and the per-core view measure the same.
 Raw output: `docs/evidence/perf_overhead.txt`.
 
+**Soak test** (`scripts/soak_test.sh 60`, all patches): 60 minutes in a 160x45 terminal, view
+switching every 20 s, the target creating and ending short-lived processes the whole time. Result:
+54 of 54 samples alive, no kernel fault, 2 threads, 0.38 % of one CPU on average (max 0.53).
+Private memory went from 1796 KiB to 1988 KiB in the first 21 minutes (graph history filling, then
+one 64 KiB step) and stayed flat for the last 39 minutes. Before patch 0007 the same test stopped
+the whole system twice (see [docs/procnto_asinfo_fault.md](docs/procnto_asinfo_fault.md)).
+Raw output: `docs/evidence/soak_{samples,summary,final_screen}.txt`.
+
 ## Known limitations
 
 - The per-core view groups threads by the CPU they **last** ran on; a migrating thread's CPU %
   is attributed to that CPU, so per-core sums can exceed the core's load.
 - Runmasks are read for CPUs 0–31; at most 64 channels per process are shown.
+- The memory column shows private memory (`private_mem`), not resident memory including shared
+  libraries, so values are smaller than in the official port (see patch 0007 for why).
 - Reading other processes' threads needs root and a target image built with
   `--secure-procfs=no` (otherwise the views stay empty).
 - Tested on QNX 8.0 x86_64 in QEMU only; not on aarch64 or real hardware.

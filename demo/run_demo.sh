@@ -1,6 +1,6 @@
 #!/bin/sh
-# 在 QNX 目标机上启动演示靶子（需 root）。用法：run_demo.sh start|stop|status
-# 程序位于 /data/demo/
+# Start the demo programs on the QNX target (as root). Usage: run_demo.sh start|stop|status
+# The programs are in /data/demo/
 D=/data/demo
 case "${1:-start}" in
 start)
@@ -19,9 +19,9 @@ stop)
 	echo stopped
 	;;
 status)
-	# 默认列：pid tid name prio STATE Blocked
+	# default columns: pid tid name prio STATE Blocked
 	for p in ipc_server ipc_client mc_burner; do pidin -p $p; done
-	echo "--- mc_burner 线程绑核掩码 ---"
+	echo "--- mc_burner thread runmasks ---"
 	pidin -p mc_burner -f aibhJ
 	;;
 esac

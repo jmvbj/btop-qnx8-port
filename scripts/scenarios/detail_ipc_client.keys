@@ -1,4 +1,4 @@
-# 过滤 ipc_client，选中第一行，回车打开详情框
+# Filter ipc_client, select the first row, Enter opens the detail box
 4 f
 0.5 ipc_client
 0.5 \r

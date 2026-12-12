@@ -1,15 +1,15 @@
-# PR-2：已提交 https://github.com/qnx-ports/btop/pull/8 （2026-12-10，OPEN）
+# PR-2: submitted as https://github.com/qnx-ports/btop/pull/8 (2026-12-10, open)
 
-- 目标仓库：`qnx-ports/btop`，base 分支 `qnx-1.4.6`
-- 来源分支：`jmvbj/qnx-ports-btop:qnx-fix-proc-state-elapsed`（1 个提交 `a29df34`）
-- 依赖：在当前 SDP 上构建需要先合并 PR-1（两者改动的文件不重叠，可独立合并）
-- 标题：
+- Target: `qnx-ports/btop`, base branch `qnx-1.4.6`
+- Head: `jmvbj/qnx-ports-btop:qnx-fix-proc-state-elapsed` (one commit, `a29df34`)
+- Dependency: building with the current SDP needs PR-1 as well; the two PRs touch different files and can be merged independently
+- Title:
 
 ```
 [AI generated] qnx: fix process state lookup, Elapsed time and an unchecked open()
 ```
 
-## 正文
+## Description
 
 ```markdown
 Three fixes in `src/qnx/btop_collect.cpp`, found while running the QNX backend on QNX 8.0.

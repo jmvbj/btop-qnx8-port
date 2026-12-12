@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""越界绘制检查：btop 全屏时，每一行的第一个和最后一个字符都必须是框线字符。
-某一行文字超出右边框时，终端会自动折行，下一行的左边框会被覆盖，从而被本检查发现。
-用法：check_screen_borders.py <screen.txt> [cols]    退出码 0 表示通过
+"""Overflow check: with btop full screen, the first and last character of every row must be a box-drawing character.
+When text runs past the right border the terminal wraps it and overwrites the next row's left border, which this check detects.
+Usage: check_screen_borders.py <screen.txt> [cols]    exit code 0 means the screen passes
 """
 import sys
 
@@ -25,12 +25,12 @@ def main() -> int:
             continue
         first, last = line[0], line.rstrip()[-1]
         if first not in BOX or last not in BOX or (cols and len(line) != cols):
-            bad.append(f"  行 {no}: 首字符 {first!r} 末字符 {last!r} 长度 {len(line)}: {line[:60]!r}")
+            bad.append(f"  row {no}: first {first!r} last {last!r} length {len(line)}: {line[:60]!r}")
     if bad:
-        print(f"[FAIL] {path}: {len(bad)} 行边框被破坏")
+        print(f"[FAIL] {path}: {len(bad)} rows with a broken border")
         print("\n".join(bad[:10]))
         return 1
-    print(f"[OK] {path}: {len(lines)} 行边框完整")
+    print(f"[OK] {path}: all {len(lines)} rows have intact borders")
     return 0
 
 

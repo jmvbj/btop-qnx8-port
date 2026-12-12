@@ -1,14 +1,14 @@
-# PR-1：已提交 https://github.com/qnx-ports/btop/pull/7 （2026-12-10，OPEN）
+# PR-1: submitted as https://github.com/qnx-ports/btop/pull/7 (2026-12-10, open)
 
-- 目标仓库：`qnx-ports/btop`，base 分支 `qnx-1.4.6`
-- 来源分支：`jmvbj/qnx-ports-btop:qnx-fix-build-sdp800`（1 个提交 `8881fb4`）
-- 标题：
+- Target: `qnx-ports/btop`, base branch `qnx-1.4.6`
+- Head: `jmvbj/qnx-ports-btop:qnx-fix-build-sdp800` (one commit, `8881fb4`)
+- Title:
 
 ```
 [AI generated] qnx: fix build with QNX SDP 8.0 (GCC 12.2)
 ```
 
-## 正文
+## Description
 
 ```markdown
 The `qnx-1.4.6` branch does not build with the current QNX SDP 8.0 toolchain

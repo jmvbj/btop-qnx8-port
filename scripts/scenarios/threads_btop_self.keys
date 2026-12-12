@@ -1,4 +1,4 @@
-# 过滤 btop 自身，打开详情框并按 T 查看线程优先级（配合 --rt-safe 验证）
+# Filter btop itself, open the detail box and press T to see its thread priorities (for --rt-safe)
 4 f
 0.5 btop
 0.5 \r

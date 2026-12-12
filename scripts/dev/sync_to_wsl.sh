@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 开发辅助：把 Windows 侧仓库（/mnt/d/...）同步到 WSL ext4 目录用于快速构建。
-# 不删除目标端多余文件（不使用 --delete），保留 build_work/ 与 dist/ 构建缓存。
-# 用法：sync_to_wsl.sh <源目录> <目标目录>
+# Development helper: sync the Windows checkout (/mnt/d/...) to an ext4 directory in WSL for fast builds.
+# Never deletes files on the target (no --delete), so build_work/ and dist/ caches are kept.
+# Usage: sync_to_wsl.sh <source> <target>
 set -euo pipefail
-SRC="${1:?源目录}"; DST="${2:?目标目录}"
+SRC="${1:?source}"; DST="${2:?target}"
 mkdir -p "$DST"
 rsync -rlt --exclude '.git/' --exclude 'build_work/' --exclude 'build_work_ref/' --exclude 'dist/' "$SRC"/ "$DST"/
-# Windows 编辑器可能写入 CRLF 或 BOM，统一转换
+# Windows editors may write CRLF or a BOM; normalise
 find "$DST/scripts" "$DST/patches" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.patch' \) -exec sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' {} +
 [ -d "$DST/qnx_ext" ] && find "$DST/qnx_ext" "$DST/demo" -type f -exec sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' {} + 2>/dev/null || true
 chmod +x "$DST"/scripts/*.sh "$DST"/scripts/dev/*.sh
-for f in "$DST"/scripts/*.sh "$DST"/scripts/dev/*.sh; do bash -n "$f" || { echo "[ERROR] 语法错误: $f" >&2; exit 1; }; done
-echo "[OK] 已同步 $SRC -> $DST，脚本语法检查通过"
+for f in "$DST"/scripts/*.sh "$DST"/scripts/dev/*.sh; do bash -n "$f" || { echo "[ERROR] syntax error: $f" >&2; exit 1; }; done
+echo "[OK] synced $SRC -> $DST, script syntax OK"

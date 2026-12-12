@@ -1,0 +1,7 @@
+samples: 54, alive: 54, btop crashed: no, target unreachable: no
+private_mem KiB: first 1796, min 1796, max 1988, last 1988
+steady-state growth (after sample 5): 64 KiB over 49 samples
+threads: ['2']
+btop cpu % of one CPU: min 0.33, avg 0.38, max 0.53
+system processes seen: min 30, max 35
+[OK] /home/xie/btop-qnx8-port/docs/evidence/soak_final_screen.txt: all 45 rows have intact borders

@@ -1,4 +1,4 @@
-# 过滤 io-sock（55 个线程），打开详情框，按 T 进入线程视图，再向下翻一页并下移两行，验证选择与滚动
+# Filter io-sock (about 52 threads), open the detail box, T for the thread view, then PgDn and Down twice: selection and scrolling
 4 f
 0.5 io-sock
 0.5 \r

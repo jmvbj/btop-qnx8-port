@@ -7,9 +7,9 @@ Processor1: 590510 Intel 686 F6M154S3 2496MHz FPU
 Processor2: 590510 Intel 686 F6M154S3 2496MHz FPU 
 Processor3: 590510 Intel 686 F6M154S3 2496MHz FPU 
 Processor4: 590510 Intel 686 F6M154S3 2496MHz FPU 
-== 进程数 ==
+== process count ==
 24
-== PID 1 (procnto) 的线程: tid 优先级 状态 CPU ==
+== threads of PID 1 (procnto): tid priority state CPU ==
      pid  tid thread name          STATE          
        1    1 idle_cpu_0           READY          
 	Runmask     : 0x00000001
@@ -22,7 +22,7 @@ Processor4: 590510 Intel 686 F6M154S3 2496MHz FPU
 	Inherit Mask: 0x0000000f
        1    4 idle_cpu_3           RUNNING        
 	Runmask     : 0x00000008
-== 磁盘 ==
+== disks ==
 ifs                          10M       10M         0     100%  /               
 /dev/hd0t179                515M       26M      489M       5%  /data/          
 /dev/hd0t178                312M       64M      248M      21%  /system/        
@@ -33,7 +33,7 @@ ifs                          10M       10M         0     100%  /
 total 0
 dr-xr-xr-x  2 root root 0 2026-12-10 11:18 pci
 dr-xr-xr-x  2 root root 0 2026-12-10 11:18 slogger2
-== 网络 ==
+== network ==
 vtnet0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500
 	options=880028<VLAN_MTU,JUMBO_MTU,LINKSTATE,HWSTATS>
 	ether 52:54:00:12:34:56
@@ -42,7 +42,7 @@ vtnet0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500
 	media: Ethernet autoselect (10Gbase-T <full-duplex>)
 	status: active
 	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
-== 资源管理器示例（pidin -f aN）==
+== resource manager examples (pidin -f aN) ==
      pid name               
        1 procnto-smp-instr  
    16387 slogger2           

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""由两次 perfsnap 快照计算开销。输入文件两行：PERF_A key=val ...、PERF_B key=val ...
-输出："btop% procnto% busy%"（均为占一个 CPU 的百分比）；数据不全时输出 "ERR ERR ERR"。"""
+"""Compute the overhead from two perfsnap snapshots. Input lines: PERF_A key=val ... and PERF_B key=val ...
+Prints "btop% procnto% busy%" (all in % of one CPU), or "ERR ERR ERR" if data is missing."""
 import sys
 
 
@@ -20,7 +20,7 @@ def main() -> int:
         print("ERR ERR ERR")
         return 1
     wall = b["mono_ns"] - a["mono_ns"]
-    # 全系统忙碌 = CPU 数 x 墙钟时间 - 空闲时间；CPU 数由调用方传入
+    # system busy = number of CPUs x wall time - idle time; the caller passes the CPU count
     ncpu = int(sys.argv[2]) if len(sys.argv) > 2 else 4
     btop = 100.0 * (b["proc_ns"] - a["proc_ns"]) / wall
     work = 100.0 * (b["procnto_work_ns"] - a["procnto_work_ns"]) / wall

@@ -1,54 +1,55 @@
-verify_all 2026-12-10T15:14:00Z  repo=?
+verify_all 2026-12-12T02:19:05Z  repo=?
 
-===== 1 补丁宏保护检查 =====
+===== 1 patch guard check =====
 [OK] 0001-qnx-fix-build-with-sdp800-gcc12.patch
 [OK] 0002-qnx-fix-proc-state-elapsed.patch
 [OK] 0003-qnx-runtime-views.patch
 [OK] 0004-qnx-shmem-disk.patch
 [OK] 0005-qnx-rt-safe.patch
 [OK] 0006-qnx-thread-names.patch
+[OK] 0007-qnx-avoid-asinfo-fault.patch
 [PASS] check_patches
 
-===== 2 构建 btop 与演示靶子 =====
+===== 2 build btop and the demo programs =====
 [PASS] build_qnx
 [PASS] build_demo
-[PASS] 产物为 QNX x86_64 ELF
-0a583f4d9a972bfc8dca6cf8e6753c3b7706bd1f422cecf0fb189fe6ae34d24f  /home/xie/btop-qnx8-port/dist/btop
+[PASS] output is a QNX x86_64 ELF
+99df0e2804149625057c42a647d2a30790a96f8e34d5cbb83668d6ca9651edf5  /home/xie/btop-qnx8-port/dist/btop
 
 ===== 3 QEMU =====
-[PASS] QEMU 已在运行
+[PASS] QEMU already running
 QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-CPU:X86_64 Release:8.0.0  FreeMem:1848MB/2047MB BootTime:Dec 10 12:26:08 UTC 2026
-Processes: 25, Threads: 154
+CPU:X86_64 Release:8.0.0  FreeMem:1872MB/2047MB BootTime:Dec 12 02:18:07 UTC 2026
+Processes: 21, Threads: 141
 
-===== 4 部署演示靶子 =====
+===== 4 deploy the demo programs =====
 [PASS] deploy_demo
 
-===== 5 重放场景 =====
-[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
-[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 12s 未崩溃
-[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
-[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 10s 未崩溃
-[OK] 冒烟测试通过：btop 在 160x45 TTY 中运行 14s 未崩溃
-[OK] 冒烟测试通过：btop 在 80x24 TTY 中运行 14s 未崩溃
-[OK] 冒烟测试通过：btop 在 80x24 TTY 中运行 14s 未崩溃
-[PASS] 5 个场景均运行未崩溃
+===== 5 replay scenarios =====
+[OK] smoke test passed: btop ran 14s in a 160x45 tty without crashing
+[OK] smoke test passed: btop ran 12s in a 160x45 tty without crashing
+[OK] smoke test passed: btop ran 14s in a 160x45 tty without crashing
+[OK] smoke test passed: btop ran 10s in a 160x45 tty without crashing
+[OK] smoke test passed: btop ran 14s in a 160x45 tty without crashing
+[OK] smoke test passed: btop ran 14s in a 80x24 tty without crashing
+[OK] smoke test passed: btop ran 14s in a 80x24 tty without crashing
+[PASS] all 7 scenarios ran without a crash
 
-===== 6 断言截图内容 =====
-[PASS] T 视图：绑核、策略、阻塞状态
-[PASS] 详情框：IPC 阻塞目标与运行时长
-[PASS] 服务端：RECEIVE 与通道队列
-[PASS] C 视图：按核分组
-[PASS] --rt-safe：徽章与线程优先级
-[PASS] 磁盘面板含 /dev/shmem
-[PASS] CPU 名称为中性的 QEMU x86_64
-[PASS] final_threads_mc_burner 边框完整（160x45）
-[PASS] final_detail_ipc_client 边框完整（160x45）
-[PASS] final_threads_ipc_server 边框完整（160x45）
-[PASS] final_cores 边框完整（160x45）
-[PASS] final_rtsafe 边框完整（160x45）
-[PASS] final_small_threads 边框完整（80x24）
-[PASS] final_small_cores 边框完整（80x24）
+===== 6 assertions on the screens =====
+[PASS] T view: pinning, policy, blocked states
+[PASS] detail box: IPC target and Elapsed
+[PASS] server: RECEIVE and channel queues
+[PASS] C view: threads per core
+[PASS] --rt-safe: badge and thread priorities
+[PASS] disks panel shows /dev/shmem
+[PASS] CPU name is the neutral QEMU x86_64
+[PASS] final_threads_mc_burner borders intact (160x45)
+[PASS] final_detail_ipc_client borders intact (160x45)
+[PASS] final_threads_ipc_server borders intact (160x45)
+[PASS] final_cores borders intact (160x45)
+[PASS] final_rtsafe borders intact (160x45)
+[PASS] final_small_threads borders intact (80x24)
+[PASS] final_small_cores borders intact (80x24)
 
-===== 结果 =====
+===== result =====
 [ALL PASS]

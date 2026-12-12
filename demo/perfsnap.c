@@ -1,11 +1,11 @@
 /*
- * perfsnap.c - 为开销测量输出纳秒级 CPU 时间快照（QNX OS 8.0，需 root）
+ * perfsnap.c - nanosecond CPU time snapshot for overhead measurements (QNX OS 8.0, needs root)
  *
- * 用法：perfsnap <pid>
- * 输出一行：mono_ns=<单调时钟> proc_ns=<pid 的 utime+stime> procnto_work_ns=<procnto 非空闲线程 sutime 之和>
- *          idle_ns=<procnto 空闲线程 sutime 之和>
- * 说明：QNX 的 /proc 由 procnto 的线程处理，监控工具发出的 devctl() 的处理时间记在 procnto
- *      而不是调用者身上，因此测量开销时必须同时统计 procnto 的非空闲线程。
+ * Usage: perfsnap <pid>
+ * Prints one line: mono_ns=<monotonic clock> proc_ns=<utime+stime of pid> procnto_work_ns=<sum of sutime of procnto's non-idle threads>
+ *          idle_ns=<sum of sutime of procnto's idle threads> private_mem=<bytes> threads=<count>
+ * On QNX, /proc is served by procnto threads: the time spent on a monitor's devctl() calls is charged
+ * to procnto, not to the caller, so an overhead measurement must include procnto's non-idle threads.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <devctl.h>
@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	const uint64_t mono = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 
-	/* 目标进程的 utime + stime（纳秒） */
+	/* utime + stime of the target process (ns) */
 	int fd = open_ctl(pid);
 	if (fd == -1) return 1;
 	procfs_info info;
@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	/* procnto：tid 1..ncpu 为各 CPU 的空闲线程，其余为内核/进程管理线程（含 /proc 服务） */
+	/* procnto: tids 1..ncpu are the per-CPU idle threads, the others are kernel/process manager threads (including /proc) */
 	fd = open_ctl(1);
 	if (fd == -1) return 1;
 	uint64_t idle = 0, work = 0;

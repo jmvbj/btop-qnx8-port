@@ -1,0 +1,121 @@
+1
+00:00:00,500 --> 00:00:05,500
+This is btop running on QNX 8.0
+in QEMU with four CPUs.
+
+2
+00:00:05,500 --> 00:00:10,000
+It is built on the official QNX port,
+
+3
+00:00:10,000 --> 00:00:15,000
+plus our patches that show what only
+a microkernel RTOS can tell you.
+
+4
+00:00:15,000 --> 00:00:22,000
+Normally you get this from pidin:
+
+5
+00:00:22,000 --> 00:00:30,000
+text, one snapshot at a time.
+
+6
+00:00:30,000 --> 00:00:34,500
+Press T for the thread view.
+
+7
+00:00:34,500 --> 00:00:40,000
+Every thread with its state, priority
+and scheduling policy,
+
+8
+00:00:40,000 --> 00:00:45,000
+the CPU it last ran on and its runmask.
+
+9
+00:00:45,000 --> 00:00:50,000
+burn_cpu0 is pinned to CPU 0,
+
+10
+00:00:50,000 --> 00:00:55,000
+burn_cpu1 is a FIFO thread pinned to CPU 1,
+burn_float moves between CPUs.
+
+11
+00:00:55,000 --> 00:01:05,000
+Below, a thread waits on a mutex,
+another on a condition variable.
+
+12
+00:01:05,000 --> 00:01:10,000
+Press C for the per-core view:
+
+13
+00:01:10,000 --> 00:01:16,000
+each core's load and the threads
+running there. A star means pinned.
+
+14
+00:01:16,000 --> 00:01:22,000
+Below, every pinned thread in the system.
+
+15
+00:01:22,000 --> 00:01:35,000
+Here you can see that io-sock, the QNX network stack,
+pins its softirq and clock threads to each CPU.
+
+16
+00:01:35,000 --> 00:01:40,000
+QNX services talk by message passing.
+
+17
+00:01:40,000 --> 00:01:46,000
+This client is blocked in REPLY:
+
+18
+00:01:46,000 --> 00:01:53,000
+it sent a message to ipc_server on channel 2
+and is waiting for the answer.
+
+19
+00:01:53,000 --> 00:02:00,000
+On the server, the thread waits in RECEIVE,
+and the title shows its channel queues:
+
+20
+00:02:00,000 --> 00:02:08,000
+one client stuck in SEND on channel 1,
+
+21
+00:02:08,000 --> 00:02:15,000
+one waiting for a reply on channel 2.
+
+22
+00:02:15,000 --> 00:02:22,000
+With --rt-safe, btop drops itself to priority 5
+before it starts its threads,
+
+23
+00:02:22,000 --> 00:02:30,000
+so a monitor never preempts real-time work.
+
+24
+00:02:30,000 --> 00:02:36,000
+Seven small patches on a pinned commit
+of the official port,
+
+25
+00:02:36,000 --> 00:02:40,000
+every change guarded for QNX,
+
+26
+00:02:40,000 --> 00:02:46,000
+and one script that builds, boots QNX,
+replays these scenarios and checks the screen.
+
+27
+00:02:46,000 --> 00:02:52,000
+Two fixes are already proposed upstream
+as pull requests 7 and 8.
+

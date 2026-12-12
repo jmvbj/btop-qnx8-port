@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 把 docs/evidence/<tag>_tty_raw.txt 渲染为彩色 PNG：docs/screenshots/<tag>.png
-# 用法：render_screenshots.sh [标签...]（缺省渲染全部演示场景）
+# Render docs/evidence/<tag>_tty_raw.txt as a color PNG: docs/screenshots/<tag>.png
+# Usage: render_screenshots.sh [tag...] (default: all demo scenarios)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tags=("$@")

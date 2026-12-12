@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_patches.py 自测：未加保护的改动必须被判为失败，受保护的必须通过
+# Self-test of check_patches.py: an unguarded change must fail, a guarded one must pass
 set -u
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
@@ -24,5 +24,5 @@ cat > "$d/good/0001-x.patch" <<'EOF'
 EOF
 python3 "$REPO_ROOT/scripts/check_patches.py" "$d/bad" >/dev/null; bad=$?
 python3 "$REPO_ROOT/scripts/check_patches.py" "$d/good" >/dev/null; good=$?
-echo "反例退出码=$bad（期望 1），正例退出码=$good（期望 0）"
+echo "unguarded: exit $bad (expected 1), guarded: exit $good (expected 0)"
 [ "$bad" -eq 1 ] && [ "$good" -eq 0 ]

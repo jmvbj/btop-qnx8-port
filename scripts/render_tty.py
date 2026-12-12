@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""把终端原始输出（含 ANSI 转义序列）回放到虚拟终端，输出最后一帧的纯文本截图。
-用法：render_tty.py <raw.txt> <out.txt> [cols] [rows]
+"""Replay a raw terminal recording (with ANSI escapes) in a virtual terminal and write the last frame as text.
+Usage: render_tty.py <raw.txt> <out.txt> [cols] [rows]
 """
 import sys
 
@@ -18,10 +18,10 @@ def main() -> int:
         with open(raw_path, "rb") as f:
             data = f.read()
     except OSError as e:
-        print(f"[ERROR] 读取失败: {e}", file=sys.stderr)
+        print(f"[ERROR] cannot read: {e}", file=sys.stderr)
         return 1
 
-    # 只保留 btop 运行期间的输出：截到测试脚本结束 btop 时 shell 打印的第一段文字之前
+    # Keep only btop's output: cut before the first text the shell prints when the test stops btop
     cuts = [i for i in (data.find(b"Terminated"), data.find(b"BTOP_EXIT"), data.rfind(b"\x1b[?1049l")) if i > 0]
     if cuts:
         data = data[:min(cuts)]
@@ -32,7 +32,7 @@ def main() -> int:
     lines = [line.rstrip() for line in screen.display]
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"[OK] 已渲染 {cols}x{rows} -> {out_path}")
+    print(f"[OK] rendered {cols}x{rows} -> {out_path}")
     return 0
 
 

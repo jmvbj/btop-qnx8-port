@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""把终端原始输出（含 ANSI 颜色）回放到虚拟终端，并渲染为 PNG 截图。
-用法：render_png.py <raw.txt> <out.png> [cols] [rows] [字号]
-依赖：python3-pyte、python3-pil、fonts-dejavu-core（DejaVu Sans Mono 含框线与盲文点阵字符）
+"""Replay a raw terminal recording (with ANSI colors) in a virtual terminal and render it as a PNG.
+Usage: render_png.py <raw.txt> <out.png> [cols] [rows] [font size]
+Needs: python3-pyte, python3-pil, fonts-dejavu-core (DejaVu has the box-drawing and braille characters)
 """
 import sys
 
@@ -46,7 +46,7 @@ def main() -> int:
 
     with open(raw_path, "rb") as f:
         data = f.read()
-    # 只保留 btop 运行期间的输出：截到测试脚本结束 btop 时 shell 打印的第一段文字之前
+    # Keep only btop's output: cut before the first text the shell prints when the test stops btop
     cuts = [i for i in (data.find(b"Terminated"), data.find(b"BTOP_EXIT"), data.rfind(b"\x1b[?1049l")) if i > 0]
     if cuts:
         data = data[:min(cuts)]
@@ -74,7 +74,7 @@ def main() -> int:
             if bg != DEFAULT_BG:
                 draw.rectangle([x * cw, y * ch, (x + 1) * cw - 1, (y + 1) * ch - 1], fill=bg)
             if c.data and c.data != " ":
-                # 等宽字体没有盲文点阵（btop 曲线用的字符），改用 DejaVu Sans
+                # The monospace font lacks braille (used by btop's graphs), use DejaVu Sans for those
                 font = braille if 0x2800 <= ord(c.data[0]) <= 0x28FF else (bold if c.bold else regular)
                 draw.text((x * cw, y * ch), c.data, font=font, fill=fg)
     img.save(out_path)

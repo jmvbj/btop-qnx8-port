@@ -1,8 +1,8 @@
-# 构建工作区（上游源码在构建时按固定提交克隆，不入库）
+# Build work areas (upstream sources are cloned at a pinned commit at build time, never committed)
 build_work/
 build_work_ref/
 dist/
-# 早期失败尝试遗留的输出，已被 baseline_tty_raw.txt 取代
+# Output of an early failed attempt, superseded by baseline_tty_raw.txt
 docs/evidence/baseline_tty_tail.txt
-# QNX SDP 头文件原文摘录（专有内容，不入库）
+# Verbatim QNX SDP header excerpts (proprietary, never committed)
 docs/header_probe_raw.txt

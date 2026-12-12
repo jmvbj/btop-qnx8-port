@@ -1,12 +1,12 @@
 /*
- * qnx_mc_demo.c - btop-qnx8-port 演示靶子程序（QNX OS 8.0）
+ * qnx_mc_demo.c - demo programs for btop-qnx8-port (QNX OS 8.0)
  *
- * 同一份源码按编译宏生成三个程序，便于在 btop 中按进程名区分：
- *   -DROLE_SERVER  -> ipc_server : SCHED_FIFO 40 的消息服务端
- *   -DROLE_CLIENT  -> ipc_client : 被服务端挂起（REPLY）或发往无人接收的通道（SEND）
- *   -DROLE_BURNER  -> mc_burner  : 绑核/不绑核的忙线程，以及 MUTEX / CONDVAR 阻塞线程
+ * One source builds three programs, selected by a macro, so they have distinct names in btop:
+ *   -DROLE_SERVER  -> ipc_server : message passing server at SCHED_FIFO 40
+ *   -DROLE_CLIENT  -> ipc_client : held by the server (REPLY) or sending to a channel nobody receives on (SEND)
+ *   -DROLE_BURNER  -> mc_burner  : pinned and unpinned busy threads, plus MUTEX / CONDVAR waiters
  *
- * 所有程序常驻运行，直到被信号结束。
+ * All programs run until they get a signal.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <errno.h>
@@ -25,7 +25,7 @@
 
 #define DEMO_NAME       "ipc_demo"
 #define DEMO_BUSY_FILE  "/tmp/ipc_demo_busy"
-#define DEMO_MSG_HOLD   0x1001u  /* 大于 _IO_MAX，避免与 I/O 消息冲突 */
+#define DEMO_MSG_HOLD   0x1001u  /* above _IO_MAX, so it never collides with I/O messages */
 
 typedef struct {
 	uint16_t type;
@@ -39,21 +39,21 @@ static inline void set_sched(int policy, int prio, const char *who) {
 	sp.sched_priority = prio;
 	int rc = pthread_setschedparam(pthread_self(), policy, &sp);
 	if (rc != EOK) {
-		fprintf(stderr, "[%s] pthread_setschedparam(%d, %d) 失败: %s\n", who, policy, prio, strerror(rc));
+		fprintf(stderr, "[%s] pthread_setschedparam(%d, %d) failed: %s\n", who, policy, prio, strerror(rc));
 	}
 }
 
 static inline void set_name(const char *name) {
 	int rc = pthread_setname_np(pthread_self(), name);
 	if (rc != EOK) {
-		fprintf(stderr, "pthread_setname_np(%s) 失败: %s\n", name, strerror(rc));
+		fprintf(stderr, "pthread_setname_np(%s) failed: %s\n", name, strerror(rc));
 	}
 }
 
 #if defined(ROLE_SERVER)
 /* ---------------------------------------------------------------------------
- * ipc_server：主线程 FIFO 40，在命名通道上接收；"挂起"请求永不回复，
- * 使客户端停在 REPLY 状态。另建一个从不接收的通道，供 SEND 演示。
+ * ipc_server: main thread at FIFO 40 receives on a named channel and never replies to "hold"
+ * requests, so clients stay in REPLY. A second channel is never received on, for the SEND demo.
  * ------------------------------------------------------------------------- */
 typedef union {
 	uint16_t        type;
@@ -65,7 +65,7 @@ int main(void) {
 	set_name("srv_receive");
 	set_sched(SCHED_FIFO, 40, "ipc_server");
 
-	/* 从不调用 MsgReceive 的通道：发往它的客户端会停在 SEND 状态 */
+	/* Channel without MsgReceive: clients sending to it stay in SEND */
 	int busy_chid = ChannelCreate(0);
 	if (busy_chid == -1) {
 		perror("ChannelCreate");
@@ -96,14 +96,14 @@ int main(void) {
 			continue;
 		}
 		if (rcvid == 0) {
-			/* 脉冲：客户端断开时回收连接 */
+			/* Pulse: release the connection when a client disconnects */
 			if (msg.pulse.code == _PULSE_CODE_DISCONNECT) {
 				ConnectDetach(msg.pulse.scoid);
 			}
 			continue;
 		}
 		if (msg.type == _IO_CONNECT) {
-			/* name_open() 发出的连接请求，必须回复 EOK */
+			/* Connect request sent by name_open(), must be answered with EOK */
 			MsgReply(rcvid, EOK, NULL, 0);
 			continue;
 		}
@@ -112,9 +112,9 @@ int main(void) {
 			continue;
 		}
 		if (msg.demo.type == DEMO_MSG_HOLD) {
-			/* 故意不回复：客户端将一直处于 REPLY 状态 */
+			/* Deliberately no reply: the client stays in REPLY */
 			held++;
-			printf("[ipc_server] 挂起第 %u 个请求 (rcvid=%d)\n", held, rcvid);
+			printf("[ipc_server] holding request %u (rcvid=%d)\n", held, rcvid);
 			fflush(stdout);
 			continue;
 		}
@@ -125,8 +125,8 @@ int main(void) {
 #elif defined(ROLE_CLIENT)
 /* ---------------------------------------------------------------------------
  * ipc_client [reply|send]
- *   reply：连接命名通道并发送"挂起"请求 -> REPLY 状态
- *   send ：连接服务端从不接收的通道并发送 -> SEND 状态
+ *   reply: connect to the named channel and send a "hold" request -> REPLY
+ *   send : connect to the channel the server never receives on and send -> SEND
  * ------------------------------------------------------------------------- */
 int main(int argc, char **argv) {
 	const char *mode = (argc > 1) ? argv[1] : "reply";
@@ -153,17 +153,17 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (coid == -1) {
-		fprintf(stderr, "[ipc_client %s] 连接服务端失败: %s\n", mode, strerror(errno));
+		fprintf(stderr, "[ipc_client %s] cannot connect to the server: %s\n", mode, strerror(errno));
 		return 1;
 	}
 
 	set_name(strcmp(mode, "send") == 0 ? "cli_send_blocked" : "cli_reply_blocked");
-	printf("[ipc_client %s] pid=%d coid=%d，开始 MsgSend\n", mode, getpid(), coid);
+	printf("[ipc_client %s] pid=%d coid=%d, calling MsgSend\n", mode, getpid(), coid);
 	fflush(stdout);
 
 	demo_msg_t m = { .type = DEMO_MSG_HOLD, .subtype = 0, .value = (uint32_t)getpid() };
 	if (MsgSend(coid, &m, sizeof(m), NULL, 0) == -1) {
-		fprintf(stderr, "[ipc_client %s] MsgSend 返回错误: %s\n", mode, strerror(errno));
+		fprintf(stderr, "[ipc_client %s] MsgSend failed: %s\n", mode, strerror(errno));
 		return 1;
 	}
 	return 0;
@@ -171,13 +171,13 @@ int main(int argc, char **argv) {
 
 #elif defined(ROLE_BURNER)
 /* ---------------------------------------------------------------------------
- * mc_burner：多核演示
- *   burn_cpu0   : 绑核 0，SCHED_RR 10，60% 占空比
- *   burn_cpu1   : 绑核 1，SCHED_FIFO 20，60% 占空比
- *   burn_float  : 不绑核，SCHED_OTHER 10，60% 占空比
- *   lock_owner  : 持有互斥锁后睡眠（NANOSLEEP）
- *   lock_waiter : 等待该互斥锁（MUTEX）
- *   cond_waiter : 等待条件变量（CONDVAR）
+ * mc_burner: multicore demo
+ *   burn_cpu0   : pinned to CPU 0, SCHED_RR 10, 60% duty cycle
+ *   burn_cpu1   : pinned to CPU 1, SCHED_FIFO 20, 60% duty cycle
+ *   burn_float  : not pinned, SCHED_OTHER 10, 60% duty cycle
+ *   lock_owner  : holds a mutex and sleeps (NANOSLEEP)
+ *   lock_waiter : waits for that mutex (MUTEX)
+ *   cond_waiter : waits on a condition variable (CONDVAR)
  * ------------------------------------------------------------------------- */
 static pthread_mutex_t demo_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t cond_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -187,7 +187,7 @@ typedef struct {
 	const char *name;
 	int         policy;
 	int         prio;
-	int         cpu;      /* -1 表示不绑核 */
+	int         cpu;      /* -1: not pinned */
 } burn_cfg_t;
 
 static uint64_t now_ns(void) {
@@ -203,7 +203,7 @@ static void *burn_thread(void *arg) {
 	if (cfg->cpu >= 0) {
 		uintptr_t mask = (uintptr_t)1u << cfg->cpu;
 		if (ThreadCtl(_NTO_TCTL_RUNMASK, (void *)mask) == -1) {
-			fprintf(stderr, "[%s] ThreadCtl(RUNMASK=0x%lx) 失败: %s\n", cfg->name, (unsigned long)mask, strerror(errno));
+			fprintf(stderr, "[%s] ThreadCtl(RUNMASK=0x%lx) failed: %s\n", cfg->name, (unsigned long)mask, strerror(errno));
 		}
 	}
 	for (;;) {
@@ -229,7 +229,7 @@ static void *lock_owner(void *arg) {
 static void *lock_waiter(void *arg) {
 	(void)arg;
 	set_name("lock_waiter");
-	usleep(200 * 1000);   /* 确保 lock_owner 先拿到锁 */
+	usleep(200 * 1000);   /* let lock_owner take the lock first */
 	pthread_mutex_lock(&demo_lock);
 	pthread_mutex_unlock(&demo_lock);
 	return NULL;
@@ -258,12 +258,12 @@ int main(void) {
 	int n = 0;
 	for (size_t i = 0; i < sizeof(cfgs) / sizeof(cfgs[0]); i++) {
 		if (cfgs[i].cpu >= ncpu) {
-			fprintf(stderr, "[mc_burner] 只有 %d 个 CPU，跳过 %s\n", ncpu, cfgs[i].name);
+			fprintf(stderr, "[mc_burner] only %d CPUs, skipping %s\n", ncpu, cfgs[i].name);
 			continue;
 		}
 		int rc = pthread_create(&tids[n], NULL, burn_thread, &cfgs[i]);
 		if (rc != EOK) {
-			fprintf(stderr, "pthread_create(%s) 失败: %s\n", cfgs[i].name, strerror(rc));
+			fprintf(stderr, "pthread_create(%s) failed: %s\n", cfgs[i].name, strerror(rc));
 			continue;
 		}
 		n++;
@@ -272,7 +272,7 @@ int main(void) {
 	for (size_t i = 0; i < 3; i++) {
 		int rc = pthread_create(&tids[n], NULL, blockers[i], NULL);
 		if (rc != EOK) {
-			fprintf(stderr, "pthread_create(blocker %zu) 失败: %s\n", i, strerror(rc));
+			fprintf(stderr, "pthread_create(blocker %zu) failed: %s\n", i, strerror(rc));
 			continue;
 		}
 		n++;
@@ -286,5 +286,5 @@ int main(void) {
 }
 
 #else
-#error "定义 ROLE_SERVER、ROLE_CLIENT 或 ROLE_BURNER 之一"
+#error "define one of ROLE_SERVER, ROLE_CLIENT or ROLE_BURNER"
 #endif

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# 任务 1.4：提取 QNX 8.0 关键结构体与 DCMD 定义，输出到 /tmp/header_probe.txt
+# Extract the key QNX 8.0 structures and DCMD definitions used by this project to /tmp/header_probe_raw.txt
 set -uo pipefail
 # shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_sdp || exit 1
 INC="$QNX_TARGET/usr/include"
-# 输出含 QNX SDP 头文件原文摘录，属于 BlackBerry 专有内容，只写到本地临时目录，不要提交到仓库
+# The output quotes QNX SDP headers (BlackBerry proprietary): it goes to /tmp only and must not be committed
 OUT="${OUT:-/tmp/header_probe_raw.txt}"
 : > "$OUT"
 
 sec() { echo -e "\n##### $1" >> "$OUT"; }
 
-# 提取以 "typedef struct _xxx {" 或 "struct _xxx {" 开头直到 "} name;" 的块
-extract_struct() { # $1=文件 $2=结构名关键字
+# Print a block starting at "typedef struct _xxx {" or "struct _xxx {" up to the closing "} name;"
+extract_struct() { # $1=file $2=structure name pattern
   awk -v key="$2" '
     $0 ~ "struct[[:space:]]+" key "[[:space:]]*\\{" {p=1; depth=0}
     p { print; n=gsub(/\{/,"{"); m=gsub(/\}/,"}"); depth+=n-m; if (depth<=0 && NR>1 && /\}/) {p=0; print "----"} }
   ' "$1" >> "$OUT"
 }
 
-sec "DCMD_PROC_* 列表 (sys/procfs.h)"
+sec "DCMD_PROC_* list (sys/procfs.h)"
 grep -n -E '#define[[:space:]]+DCMD_PROC_' "$INC/sys/procfs.h" >> "$OUT"
 
-sec "procfs_info 定义所在 (debug_process_t)"
+sec "procfs_info definition (debug_process_t)"
 grep -n -E 'procfs_info|debug_process_t|_debug_process_info' "$INC/sys/procfs.h" "$INC/sys/debug.h" | head -20 >> "$OUT"
 extract_struct "$INC/sys/debug.h" "_debug_process_info[0-9]*"
 
@@ -30,7 +30,7 @@ sec "procfs_status (debug_thread_t)"
 grep -n -E 'procfs_status|debug_thread_t|_debug_thread_info' "$INC/sys/procfs.h" "$INC/sys/debug.h" | head -20 >> "$OUT"
 extract_struct "$INC/sys/debug.h" "_debug_thread_info[0-9]*"
 
-sec "procfs_channel / channel 信息"
+sec "procfs_channel / channel info"
 grep -n -E 'procfs_channel|_debug_channel|CHANNELS' "$INC/sys/procfs.h" "$INC/sys/debug.h" | head -20 >> "$OUT"
 extract_struct "$INC/sys/debug.h" "_debug_channel[a-z_]*"
 

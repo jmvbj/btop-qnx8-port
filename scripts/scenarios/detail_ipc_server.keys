@@ -1,4 +1,4 @@
-# 过滤 ipc_server，打开详情框，再按 T 查看线程
+# Filter ipc_server, open the detail box, then T for its threads
 4 f
 0.5 ipc_server
 0.5 \r
