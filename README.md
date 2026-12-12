@@ -6,10 +6,23 @@ it is waiting for in the microkernel (thread state, `SEND/REPLY → server(pid) 
 scheduling policy, channel queue depths).
 
 > QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
+> Demo video (2:28): <https://youtu.be/P8SETI04s98>.
 > Step-by-step tutorial: [CODELAB.md](CODELAB.md).
 > Upstream pull requests to `qnx-ports/btop`: [#7 SDP 8.0 build fix](https://github.com/qnx-ports/btop/pull/7),
 > [#8 state lookup / Elapsed / open() fixes](https://github.com/qnx-ports/btop/pull/8),
 > [#9 avoid the procnto fault from `DCMD_PROC_ASINFO`](https://github.com/qnx-ports/btop/pull/9).
+
+Thread view (`T`) of a demo process on QNX 8.0: threads pinned to CPU 0 and 1 (`0x1`, `0x2`), a FIFO
+thread (`20f`), and threads waiting on a mutex and a condition variable:
+
+![Thread view on QNX 8.0](docs/screenshots/shot_threads.png)
+
+Message passing: a client blocked in `SEND → ipc_server(pid) ch1` (detail box: the server has not
+received its message yet), and the per-core view with the network stack's per-CPU pinned threads:
+
+| IPC detail | Per-core view (`C`) |
+|---|---|
+| ![Client blocked in SEND](docs/screenshots/shot_client.png) | ![Per-core view](docs/screenshots/shot_cores.png) |
 
 ## The problem
 
@@ -36,6 +49,13 @@ one 1.7 MB binary, no host tools, works over SSH and at 80x24. It is designed to
 way of the real-time workload: with `--rt-safe` it runs below the default user priority before it
 creates any thread, and its measured cost is about 0.4 % of one CPU at the default refresh.
 
+Why this needs a real-time OS like QNX: the data only exists because QNX exposes the kernel's
+scheduling and message-passing state per thread (blocked-on connection and channel, runmask, last
+CPU, priority after inheritance). And a monitor that runs on a production controller must not
+itself cause the jitter it is meant to find; with QNX's preemptive fixed-priority scheduler any
+higher-priority control thread preempts a priority-5 btop as soon as it becomes ready, which
+`--rt-safe` relies on.
+
 ## Built on the official QNX port
 
 The base port of btop to QNX is **not** ours. It is the official port by QNX / BlackBerry at
@@ -53,6 +73,26 @@ included. This is not a fork.
 | `demo/` | Demo target programs: IPC server/clients and a multicore burner |
 | `scripts/` | Build, image, QEMU, deploy, scenario and verification scripts |
 | `docs/` | Header notes, gap analysis, PR notes, evidence from real QNX 8.0 runs |
+
+## Contributions to the official port
+
+While building on `qnx-ports/btop` we found and fixed five bugs in the official QNX backend and
+build, and sent each fix upstream as a small, separate pull request against its `qnx-1.4.6` branch:
+
+| Bug in the official port | Effect on QNX 8.0 | Fix | Upstream |
+|---|---|---|---|
+| Missing `-D_QNX_SOURCE`; a `constexpr` function calls `getenv()` | Does not compile with the current SDP 8.0 toolchain (GCC 12.2) | Define `_QNX_SOURCE`; drop `constexpr` under `__QNX__` (patch 0001) | [#7](https://github.com/qnx-ports/btop/pull/7) |
+| Thread states looked up with `.at()`; `STATE_SEND_NOTIFY` missing, `STATE_TIMEOUT_MAX` duplicates `STATE_CREATE` | An unknown state throws `std::out_of_range` in the collector thread | `find()` with `'U'` fallback, fixed table (patch 0002) | [#8](https://github.com/qnx-ports/btop/pull/8) |
+| Process start time in nanoseconds used as seconds | `Elapsed` in the detail box shows values like `19270649108` | Store seconds (patch 0002) | [#8](https://github.com/qnx-ports/btop/pull/8) |
+| `open("/proc/<pid>/ctl")` not checked | `devctl()` and `close()` called on `-1` when a process exits | Skip the process (patch 0002) | [#8](https://github.com/qnx-ports/btop/pull/8) |
+| `DCMD_PROC_ASINFO` polled on every process | Faults `procnto` and stops the whole system when it hits an exiting process (found in soak tests, reproduced in under 5 s) | Use `private_mem` from `DCMD_PROC_INFO` (patch 0007) | [#9](https://github.com/qnx-ports/btop/pull/9) |
+
+Status (2026-12-12): all three pull requests are open. The maintainers' first review, posted with
+AI assistance by `@csinnott-work` pending a maintainer's follow-up, called the #8 fixes "real
+bugs" and #7 "looks good for our fork"; at their request we added a note to the #8 commit message.
+For the procnto fault we also published a minimal reproducer and analysis
+([docs/procnto_asinfo_fault.md](docs/procnto_asinfo_fault.md)) so the kernel issue itself can be
+followed up by QNX.
 
 ## What the patches add
 
@@ -96,7 +136,7 @@ Colored PNGs rendered from the real terminal output of btop running on QNX 8.0 (
 |---|---|
 | `docs/screenshots/shot_threads.png` | Thread view of the demo burner: pinned threads `0x1`/`0x2`, `20f`, MUTEX/CONDVAR |
 | `docs/screenshots/shot_server.png` | Demo server: `RECEIVE on ch2`, channel queues in the title |
-| `docs/screenshots/shot_client.png` | Detail box: `REPLY → ipc_server(pid) ch2` |
+| `docs/screenshots/shot_client.png` | Detail box: `SEND → ipc_server(pid) ch1` (the video shows the other client, in `REPLY` on ch2) |
 | `docs/screenshots/shot_cores.png` | Per-core view, including io-sock's per-CPU pinned threads |
 | `docs/screenshots/shot_scroll.png` | Scrolling and selection in io-sock's 52 threads |
 | `docs/screenshots/shot_rtsafe.png` | `--rt-safe` badge, `btop_main` / `btop_runner` at `5r` |
@@ -144,7 +184,8 @@ file dist/btop                  # ELF 64-bit x86-64, interpreter /usr/lib/ldqnx-
 ./scripts/collect_evidence.sh   # replay all scenarios and render text screenshots
 ```
 
-Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/btop --force-utf --rt-safe`.
+Interactive use: `ssh -i ~/.ssh/id_ed25519_qnx -p 2222 root@127.0.0.1` (the key that
+`build_image.sh` puts into the image), then `TERM=xterm-256color /data/btop --force-utf --rt-safe`.
 
 ## Observed QNX behaviour
 
@@ -162,7 +203,8 @@ Interactive use: `ssh -p 2222 root@127.0.0.1`, then `TERM=xterm-256color /data/b
 
 `scripts/measure_overhead.sh` compares the official port with the two fixes (patches 0001–0002)
 against the full build, on the same VM with the demo load running (153 threads, 2000 ms refresh,
-60 s per run). CPU times are read in nanoseconds with `devctl()` (`demo/perfsnap.c`). On QNX the
+60 s per run). These numbers were measured before patch 0007, which removes one `devctl()` per
+process per refresh, so the current build costs the same or less. CPU times are read in nanoseconds with `devctl()` (`demo/perfsnap.c`). On QNX the
 `/proc` requests are served by `procnto` threads and are not charged to the caller, so `procnto`'s
 non-idle time is measured as well.
 

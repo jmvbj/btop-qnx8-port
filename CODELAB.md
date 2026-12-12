@@ -229,8 +229,9 @@ Open `docs/screenshots/`:
 
 - **Pinned threads** (`shot_threads.png`): `burn_cpu0` always on CPU 0 with mask `0x1`, `burn_cpu1`
   `20f` on CPU 1 with mask `0x2`, `burn_float` `10o` moving between CPUs.
-- **IPC** (`shot_client.png`, `shot_server.png`): `REPLY → ipc_server(pid) ch2`, the server in
-  `RECEIVE on ch2`, and the channel queues.
+- **IPC** (`shot_client.png`, `shot_server.png`): a client in `SEND → ipc_server(pid) ch1` (the
+  server has not received its message yet), the server in `RECEIVE on ch2`, and the channel queues
+  (`ch1 snd 1  ch2 rcv 1 rep 1`: the other client waits in `REPLY` on ch2).
 - **The system's own affinity** (`shot_cores.png`): io-sock pins `softirq_N`, `clock (N)` and
   `if_io_tqg_N` to each CPU, visible in the "Pinned threads" section.
 - **btop stays out of the way** (`shot_rtsafe.png`): with `--rt-safe` both of btop's threads

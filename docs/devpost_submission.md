@@ -13,7 +13,7 @@ Copy each section into the matching field of the Devpost form.
 | Upstream project | https://github.com/aristocratos/btop (official QNX port: https://github.com/qnx-ports/btop) |
 | Pull requests | https://github.com/qnx-ports/btop/pull/7, https://github.com/qnx-ports/btop/pull/8 and https://github.com/qnx-ports/btop/pull/9 |
 | Codelab / tutorial | https://github.com/jmvbj/btop-qnx8-port/blob/main/CODELAB.md |
-| Video | (YouTube URL after upload) |
+| Video | https://youtu.be/P8SETI04s98 |
 | Built with | qnx, qnx-sdp-8.0, c++, c, qemu, kvm, procfs, message-passing, bash, python |
 | Images | `docs/screenshots/shot_threads.png`, `shot_client.png`, `shot_server.png`, `shot_cores.png`, `shot_scroll.png`, `shot_rtsafe.png`, `final_small_cores.png` |
 
