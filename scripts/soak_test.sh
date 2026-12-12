@@ -24,7 +24,8 @@ qnx_scp "$BIN_DIR/btop" "$REPO_ROOT/dist/demo/perfsnap" root@127.0.0.1:/data/ ||
 qnx_ssh "chmod +x /data/btop /data/perfsnap; mkdir -p \$HOME/.config/btop; echo 'custom_cpu_name = \"QEMU x86_64\"' > \$HOME/.config/btop/btop.conf"
 
 # Process churn: 4 short-lived processes per round until the test ends
-qnx_ssh "slay -f soak_churn >/dev/null 2>&1; echo 'while :; do sleep 0.2 & sleep 0.3 & sleep 0.1 & sleep 0.4 & wait; done' > /data/soak_churn; chmod +x /data/soak_churn; nohup /data/soak_churn >/dev/null 2>&1 &"
+# The churn script runs as "sh", so slay cannot find it by name: keep its pid in a file instead
+qnx_ssh "[ -f /data/soak_churn.pid ] && kill \$(cat /data/soak_churn.pid) 2>/dev/null; echo 'while :; do sleep 0.2 & sleep 0.3 & sleep 0.1 & sleep 0.4 & wait; done' > /data/soak_churn; chmod +x /data/soak_churn; nohup /data/soak_churn >/dev/null 2>&1 & echo \$! > /data/soak_churn.pid"
 
 tmux kill-session -t "$SESSION" 2>/dev/null
 tmux new-session -d -s "$SESSION" -x 160 -y 45 \
@@ -86,7 +87,7 @@ tmux kill-session -t "$SESSION" 2>/dev/null
 if (( unreachable )); then
   echo "[WARN] target unreachable over SSH; check $QNX_IMG_DIR/output/qemu_console.log for a kernel dump" >&2
 else
-  qnx_ssh "slay -f soak_churn btop >/dev/null 2>&1; rm -f /data/soak_churn"
+  qnx_ssh "kill \$(cat /data/soak_churn.pid) 2>/dev/null; slay -f btop >/dev/null 2>&1; rm -f /data/soak_churn /data/soak_churn.pid"
 fi
 
 python3 - "$SAMPLES" "$dead" "$exited" "$unreachable" > "$SUMMARY" <<'PY'
