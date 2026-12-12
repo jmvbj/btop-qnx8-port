@@ -26,7 +26,9 @@ repository's pull request history.
 |---|---|---|---|
 | 1 | Build fix for SDP 8.0 (GCC 12.2): `_QNX_SOURCE`, `constexpr getenv` | `0001` | https://github.com/qnx-ports/btop/pull/7 (open) |
 | 2 | State table lookup, Elapsed, unchecked `open()` | `0002` | https://github.com/qnx-ports/btop/pull/8 (open) |
+| 3 | Stop polling `DCMD_PROC_ASINFO`, which faults procnto on exiting processes | `0007` | https://github.com/qnx-ports/btop/pull/9 (open) |
 | later | Thread, IPC and per-core views; `/dev/shmem`; `--rt-safe`; thread names | `0003`–`0006` | to be proposed after the fixes are reviewed (the rules ask for a feature request first, and there is no issue tracker) |
 
 PR branches live in the fork `jmvbj/qnx-ports-btop`, which is used only for pull requests; the
-hackathon submission is this repository. PR texts: `docs/pr/PR-1.md`, `docs/pr/PR-2.md`.
+hackathon submission is this repository. PR texts: `docs/pr/PR-1.md`, `docs/pr/PR-2.md`,
+`docs/pr/PR-3.md`.

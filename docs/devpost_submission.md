@@ -11,7 +11,7 @@ Copy each section into the matching field of the Devpost form.
 | Category | Open-Source Contribution & Ports |
 | Repository | https://github.com/jmvbj/btop-qnx8-port |
 | Upstream project | https://github.com/aristocratos/btop (official QNX port: https://github.com/qnx-ports/btop) |
-| Pull requests | https://github.com/qnx-ports/btop/pull/7 and https://github.com/qnx-ports/btop/pull/8 |
+| Pull requests | https://github.com/qnx-ports/btop/pull/7, https://github.com/qnx-ports/btop/pull/8 and https://github.com/qnx-ports/btop/pull/9 |
 | Codelab / tutorial | https://github.com/jmvbj/btop-qnx8-port/blob/main/CODELAB.md |
 | Video | (YouTube URL after upload) |
 | Built with | qnx, qnx-sdp-8.0, c++, c, qemu, kvm, procfs, message-passing, bash, python |
@@ -52,7 +52,8 @@ Seven patches on a pinned commit of the official port (`qnx-ports/btop@6aaf30b`)
 - **A stability fix for a QNX 8.0 kernel fault** we found in soak tests: the official port polls
   `DCMD_PROC_ASINFO` for every process, and when that hits an exiting process `procnto` faults and the
   whole system stops. We wrote a minimal reproducer (fault in under 5 s; the control without that call
-  ran 900 s clean) and replaced the call with `private_mem`, which btop already reads.
+  ran 900 s clean) and replaced the call with `private_mem`, which btop already reads. Opened
+  upstream as pull request #9.
 
 A demo program set (`demo/qnx_mc_demo.c`) creates the interesting states: a FIFO server that
 receives but never replies, clients stuck in `REPLY` and `SEND`, threads pinned to CPU 0 and 1,
@@ -88,7 +89,7 @@ against `pidin`.
 | Thread and per-core views | `qnx_ext/btop_qnx_ext.cpp`: `draw_threads()`, `draw_cores()`, `thread_select()` |
 | `--rt-safe` | `qnx_ext/btop_qnx_ext.cpp`: `apply_rt_safe()`; hook in `patches/0005-qnx-rt-safe.patch` |
 | `/dev/shmem` from `cache_shmem` | `patches/0004-qnx-shmem-disk.patch` |
-| Upstream fixes | `patches/0001-*.patch`, `patches/0002-*.patch` (PRs #7, #8) |
+| Upstream fixes | `patches/0001-*.patch`, `patches/0002-*.patch`, `patches/0007-*.patch` (PRs #7, #8, #9) |
 | procnto fault: analysis, reproducer, fix | `docs/procnto_asinfo_fault.md`, `demo/asinfo_stress.c`, `scripts/repro_procnto.sh`, `patches/0007-qnx-avoid-asinfo-fault.patch` |
 | Message passing demo | `demo/qnx_mc_demo.c`: `name_attach()`, `MsgReceive()`, `MsgSend()`, `ConnectAttach()`, `ChannelCreate()`, `ThreadCtl(_NTO_TCTL_RUNMASK)` |
 | Overhead measurement incl. procnto | `demo/perfsnap.c`, `scripts/measure_overhead.sh` |
@@ -114,7 +115,7 @@ against `pidin`.
 ## Accomplishments that we're proud of
 
 - Values match `pidin` for every demo thread: runmask `0x1`/`0x2`, `20f`, mutex address, server pid.
-- Two fixes submitted upstream to the official QNX port.
+- Three fixes submitted upstream to the official QNX port (PRs #7, #8, #9).
 - Found, reproduced and worked around a QNX 8.0 `procnto` fault that stops the whole system.
 - Overhead: btop itself 0.37–0.40 % of one CPU before, 0.41–0.42 % after; procnto unchanged within noise.
 - Fully scripted: from a clean clone to a verified run on QNX with one command.

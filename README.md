@@ -8,7 +8,8 @@ scheduling policy, channel queue depths).
 > QNX Global Hackathon 2026, category **Open-Source Contribution & Ports**.
 > Step-by-step tutorial: [CODELAB.md](CODELAB.md).
 > Upstream pull requests to `qnx-ports/btop`: [#7 SDP 8.0 build fix](https://github.com/qnx-ports/btop/pull/7),
-> [#8 state lookup / Elapsed / open() fixes](https://github.com/qnx-ports/btop/pull/8).
+> [#8 state lookup / Elapsed / open() fixes](https://github.com/qnx-ports/btop/pull/8),
+> [#9 avoid the procnto fault from `DCMD_PROC_ASINFO`](https://github.com/qnx-ports/btop/pull/9).
 
 ## The problem
 

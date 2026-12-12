@@ -1,4 +1,4 @@
-# PR-3: procnto fault from DCMD_PROC_ASINFO
+# PR-3: submitted as https://github.com/qnx-ports/btop/pull/9 (2026-12-12, open)
 
 - Target: `qnx-ports/btop`, base branch `qnx-1.4.6`
 - Head: `jmvbj/qnx-ports-btop:qnx-avoid-asinfo-fault` (one commit)

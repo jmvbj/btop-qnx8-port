@@ -116,6 +116,6 @@ replays these scenarios and checks the screen.
 
 27
 00:02:46,000 --> 00:02:52,000
-Two fixes are already proposed upstream
-as pull requests 7 and 8.
+Three fixes are already proposed upstream
+as pull requests 7, 8 and 9.
 
